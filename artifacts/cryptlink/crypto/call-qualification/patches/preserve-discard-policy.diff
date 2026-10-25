@@ -1,0 +1,7 @@
+--- a/api/crypto/frame_crypto_transformer.h
++++ b/api/crypto/frame_crypto_transformer.h
+@@ -71,3 +71,4 @@
+         failure_tolerance(copy.failure_tolerance),
+         key_ring_size(copy.key_ring_size),
++        discard_frame_when_cryptor_not_ready(copy.discard_frame_when_cryptor_not_ready),
+         key_derivation_algorithm(copy.key_derivation_algorithm),

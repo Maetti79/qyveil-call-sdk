@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+"""Offline build-runner tests. Optional --upstream-header tests the actual C++ struct."""
+import argparse
+import hashlib
+import importlib.util
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = Path(__file__).resolve().parent
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("call_sdk_builder", HERE / "build_sdk.py")
+builder = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(builder)
+UPSTREAM_HEADER = None
+EXPECTED_HEADER_SHA256 = "97e5f1bdbfc6b9167668b12b895bff7fd72c5906a533e1a961bb78367d7e8a43"
+
+
+def success_report():
+    suites = {}
+    for test in sorted(builder.REQUIRED_TESTS):
+        suite, name = test.split(".", 1)
+        suites.setdefault(suite, []).append(
+            {"name": name, "status": "RUN", "result": "COMPLETED"})
+    return {
+        "tests": len(builder.REQUIRED_TESTS), "failures": 0, "disabled": 0,
+        "testsuites": [{"name": suite, "testsuite": tests} for suite, tests in suites.items()],
+    }
+
+
+class RunnerTests(unittest.TestCase):
+    def test_pinned_target_and_paths(self):
+        lock = builder.load_lock()
+        self.assertEqual(lock["frameKeyBits"], 256)
+        self.assertEqual(lock["derivation"], "HKDF-SHA256")
+        self.assertTrue((builder.APP / "scripts/qualify-call-media.mjs").is_file())
+        self.assertTrue((HERE / "SDKProbe.mm").is_file())
+
+    def test_empty_and_count_only_results_cannot_pass(self):
+        for report in ({}, {"tests": 100, "failures": 0}):
+            with self.assertRaises(ValueError):
+                builder.check_test_report(report)
+
+    def test_success_requires_every_named_test_to_run(self):
+        builder.check_test_report(success_report())
+        report = success_report()
+        report["testsuites"][0]["testsuite"][0]["status"] = "NOTRUN"
+        with self.assertRaises(ValueError):
+            builder.check_test_report(report)
+        report = success_report()
+        report["testsuites"][0]["testsuite"][0]["result"] = "SKIPPED"
+        with self.assertRaises(ValueError):
+            builder.check_test_report(report)
+
+    def test_failure_disabled_and_skipped_results_cannot_pass(self):
+        for field in ("failures", "disabled", "errors"):
+            report = success_report()
+            report[field] = 1
+            with self.assertRaises(ValueError):
+                builder.check_test_report(report)
+        report = success_report()
+        report["testsuites"][0]["testsuite"][0]["skipped"] = [{"message": "not executed"}]
+        with self.assertRaises(ValueError):
+            builder.check_test_report(report)
+
+    def test_describe_does_not_claim_build_or_release(self):
+        run = subprocess.run(
+            [sys.executable, HERE / "build_sdk.py", "--describe"],
+            check=True, capture_output=True, text=True)
+        report = json.loads(run.stdout)
+        for field in ("willModifyApp", "buildExecuted", "releaseReady"):
+            self.assertIs(report[field], False)
+
+    @unittest.skipIf(sys.platform == "darwin", "Linux/non-Apple refusal test")
+    def test_non_apple_build_refused_before_files_are_created(self):
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory) / "must-not-be-created"
+            run = subprocess.run(
+                [sys.executable, HERE / "build_sdk.py", "--build", "--work-dir", work],
+                capture_output=True, text=True)
+            self.assertNotEqual(run.returncode, 0)
+            self.assertIn("requires macOS", run.stderr)
+            self.assertFalse(work.exists())
+
+    def test_manual_only_workflow_does_not_publish_or_change_pods(self):
+        root = builder.APP.parents[1]
+        workflow_path = root / ".github/workflows/qualify-call-sdk.yml"
+        if not workflow_path.is_file():
+            # The minimal Mac handoff exports a non-active Actions example only.
+            workflow_path = root / "docs/qualify-call-sdk.yml"
+        workflow = workflow_path.read_text()
+        self.assertIn("workflow_dispatch:", workflow)
+        self.assertNotIn("  push:", workflow)
+        self.assertNotIn("  pull_request:", workflow)
+        self.assertNotIn("contents: write", workflow)
+        self.assertNotIn("pod install", workflow)
+        self.assertNotIn("eas submit", workflow)
+
+    def test_pinned_upstream_copy_policy_patch_compiles(self):
+        if UPSTREAM_HEADER is None:
+            self.skipTest("Pass --upstream-header for real-source C++ copy-policy check")
+        content = UPSTREAM_HEADER.read_bytes()
+        self.assertEqual(hashlib.sha256(content).hexdigest(), EXPECTED_HEADER_SHA256)
+        compiler = shutil.which("clang++") or shutil.which("g++")
+        self.assertIsNotNone(compiler, "C++ compiler required for this explicit check")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            original = content.decode()
+            copy_ctor = original.split("KeyProviderOptions(KeyProviderOptions& copy)", 1)[1].split("{}", 1)[0]
+            self.assertNotIn("discard_frame_when_cryptor_not_ready(copy.", copy_ctor)
+            # Verify the exact, single-hunk candidate against the pinned source.
+            # The native Mac runner separately uses its real system patch tool.
+            diff = (HERE / "patches/preserve-discard-policy.diff").read_text().splitlines()
+            self.assertEqual(diff[:3], [
+                "--- a/api/crypto/frame_crypto_transformer.h",
+                "+++ b/api/crypto/frame_crypto_transformer.h",
+                "@@ -71,3 +71,4 @@",
+            ])
+            self.assertTrue(all(line[:1] in (" ", "+", "-") for line in diff[3:]))
+            before = "".join(line[1:] + "\n" for line in diff[3:] if not line.startswith("+"))
+            after = "".join(line[1:] + "\n" for line in diff[3:] if not line.startswith("-"))
+            self.assertEqual(len(before.splitlines()), 3)
+            self.assertEqual(len(after.splitlines()), 4)
+            self.assertEqual(original.count(before), 1)
+            modified = original.replace(before, after)
+            self.assertEqual(modified.count(before), 0, "Already-modified source must be rejected")
+            start = modified.index("struct KeyProviderOptions {")
+            end = modified.index("\n};", start) + len("\n};")
+            real_struct = modified[start:end]
+            self.assertIn(
+                "discard_frame_when_cryptor_not_ready(copy.discard_frame_when_cryptor_not_ready)",
+                real_struct)
+            source = root / "copy_policy.cc"
+            source.write_text(
+                "#include <vector>\n#include <cstdint>\n#include <cstddef>\n#include <cassert>\n"
+                "enum KeyDerivationAlgorithm { kPBKDF2 = 0, kHKDF };\n"
+                "const size_t DEFAULT_KEYRING_SIZE = 16;\n" + real_struct + """
+int main() {
+  for (bool discard : {true, false}) {
+    for (int bits : {128, 256}) {
+      KeyProviderOptions options;
+      options.discard_frame_when_cryptor_not_ready = discard;
+      options.key_derivation_algorithm = kHKDF;
+      options.key_size = bits;
+      KeyProviderOptions copy(options);
+      assert(copy.discard_frame_when_cryptor_not_ready == discard);
+      assert(copy.frame_key_bits() == static_cast<unsigned>(bits));
+      assert(copy.key_derivation_algorithm == kHKDF);
+    }
+  }
+}
+""")
+            binary = root / "copy_policy"
+            subprocess.run([compiler, "-std=c++17", "-Wall", "-Wextra", "-Werror",
+                            source, "-o", binary], check=True, capture_output=True, text=True)
+            subprocess.run([binary], check=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--upstream-header", type=Path)
+    args, remaining = parser.parse_known_args()
+    UPSTREAM_HEADER = args.upstream_header
+    if UPSTREAM_HEADER is None:
+        print("Offline runner tests only. Actual upstream C++ check not requested.", flush=True)
+    unittest.main(argv=[sys.argv[0], *remaining])

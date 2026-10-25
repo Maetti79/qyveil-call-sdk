@@ -1,0 +1,7 @@
+/generated-artifacts/
+__pycache__/
+.DS_Store
+*.xcframework/
+*.xcframework.zip
+*.dylib
+*.log

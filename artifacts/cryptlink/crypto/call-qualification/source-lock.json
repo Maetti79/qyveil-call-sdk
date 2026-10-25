@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "webrtc": {
+    "url": "https://github.com/webrtc-sdk/webrtc.git",
+    "commit": "a545de45259b47dfac5f3635863e47cb601f1bb2"
+  },
+  "builder": {
+    "url": "https://github.com/webrtc-sdk/webrtc-build.git",
+    "commit": "717ec1dc5a94389d691e09cccaf3d7b3364fb4b7"
+  },
+  "depotTools": {
+    "url": "https://chromium.googlesource.com/chromium/tools/depot_tools.git",
+    "commit": "b52fe87d04af61df3dd07748ff2c2c0b649dca09"
+  },
+  "framework": "LiveKitWebRTC",
+  "objcPrefix": "LK",
+  "frameKeyBits": 256,
+  "derivation": "HKDF-SHA256",
+  "minimumIOS": "15.1"
+}
