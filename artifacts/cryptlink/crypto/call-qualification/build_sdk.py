@@ -165,6 +165,9 @@ def build(work, lock):
     root = APP.parents[1]
     if work.is_relative_to(root) and not work.is_relative_to(root / "generated-artifacts"):
         raise ValueError("Within this repository, work must be under generated-artifacts/")
+    # Catch fixture range/compiler regressions before fetching/building WebRTC.
+    # This is only a preflight; the real media tests below remain mandatory.
+    run([sys.executable, HERE / "test_media_runner.py"])
     work.mkdir(parents=True)
     output = work / "result"
     output.mkdir()

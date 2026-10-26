@@ -42,6 +42,11 @@ python test_runner.py --upstream-header /path/frame_crypto_transformer.h \
 This checks the resulting source hash, placement, and rejection of already
 patched or incompatible sources. It is not an execution of the media tests.
 
+Before fetching WebRTC, the builder also runs `test_media_runner.py`. Its
+wire-layout preflight compiles the actual fixture's span-range helper with
+Clang's unsafe-buffer warnings as errors and runs bounds checks under ASan
+and UBSan. This does not replace compiling and running the full Apple fixture.
+
 The SDK builder now requires actual frame-transformer tests, in addition to
 the existing key-provider and data-packet checks:
 

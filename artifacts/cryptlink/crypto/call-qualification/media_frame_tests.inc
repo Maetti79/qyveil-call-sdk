@@ -123,11 +123,36 @@ std::optional<std::vector<uint8_t>> QyveilTransformMedia(
   return sink->Take();
 }
 
+struct QyveilWireParts {
+  std::span<const uint8_t> header;
+  std::span<const uint8_t> ciphertext;
+  std::span<const uint8_t> iv;
+};
+
+std::optional<QyveilWireParts> QyveilSplitWire(
+    std::span<const uint8_t> wire, size_t clear_bytes) {
+  constexpr size_t kIvBytes = 12;
+  constexpr size_t kTrailerBytes = 2;
+  constexpr size_t kTagBytes = 16;
+  constexpr size_t kSuffixBytes = kIvBytes + kTrailerBytes;
+  if (wire.size() < kSuffixBytes + kTagBytes ||
+      clear_bytes > wire.size() - kSuffixBytes - kTagBytes) {
+    return std::nullopt;
+  }
+  return QyveilWireParts{
+      wire.first(clear_bytes),
+      wire.subspan(clear_bytes, wire.size() - clear_bytes - kSuffixBytes),
+      wire.subspan(wire.size() - kSuffixBytes, kIvBytes)};
+}
+
 void QyveilCheckAES256Wire(const std::vector<uint8_t>& encrypted,
                            const std::vector<uint8_t>& plain, size_t clear_bytes) {
   // Independent BoringSSL AEAD opening: verifies actual AES-256, the 128-bit
   // tag and authenticated clear codec header, not just a configuration flag.
   ASSERT_EQ(encrypted.size(), plain.size() + 16 + 12 + 2);
+  ASSERT_GE(plain.size(), clear_bytes);
+  const auto parts = QyveilSplitWire(std::span<const uint8_t>(encrypted), clear_bytes);
+  ASSERT_TRUE(parts.has_value());
   ASSERT_EQ(encrypted[encrypted.size() - 2], 12);
   ASSERT_EQ(encrypted.back(), 0);
   auto provider = QyveilMediaProvider(23);
@@ -139,11 +164,12 @@ void QyveilCheckAES256Wire(const std::vector<uint8_t>& encrypted,
   std::vector<uint8_t> opened(encrypted.size());
   size_t length = 0;
   ASSERT_EQ(EVP_AEAD_CTX_open(ctx.get(), opened.data(), &length, opened.size(),
-      encrypted.data() + encrypted.size() - 14, 12,
-      encrypted.data() + clear_bytes, encrypted.size() - clear_bytes - 14,
-      encrypted.data(), clear_bytes), 1);
+      parts->iv.data(), parts->iv.size(),
+      parts->ciphertext.data(), parts->ciphertext.size(),
+      parts->header.data(), parts->header.size()), 1);
   opened.resize(length);
-  EXPECT_EQ(opened, std::vector<uint8_t>(plain.begin() + clear_bytes, plain.end()));
+  const auto expected = std::span<const uint8_t>(plain).subspan(clear_bytes);
+  EXPECT_EQ(opened, std::vector<uint8_t>(expected.begin(), expected.end()));
 }
 
 void QyveilMediaRoundTrip(QMedia media, bool key_frame = false) {
