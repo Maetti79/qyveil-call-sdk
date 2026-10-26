@@ -32,6 +32,14 @@ copy of this policy.
 original. This is a **local candidate fix**, not an upstream release or audit.
 The patch does not introduce a new cryptographic algorithm.
 
+The pinned upstream Apple namespace patch also leaves two hard-coded `WebRTC`
+executable names in the iOS framework/dSYM merge step. The runner repairs these
+to `LiveKitWebRTC` only after checking the expected namespace and both original
+expressions; unexpected or already-modified sources are rejected before writing.
+This is a local packaging repair, not an upstream release or a cipher change.
+The result receipt records the repaired script's SHA-256 and the result bundle
+includes that script for inspection.
+
 The local native tests require:
 
 - copying both true/false discard policies and the 256-bit/HKDF choices;

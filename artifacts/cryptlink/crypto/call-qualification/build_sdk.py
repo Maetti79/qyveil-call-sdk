@@ -98,6 +98,34 @@ def compile_probe(framework, sdk, target, output, env):
     ], env=env)
 
 
+def fix_ios_framework_merge_names(src):
+    # The pinned apple_prefix patch renames framework outputs, but leaves two
+    # hard-coded WebRTC executable names in the iOS lipo packaging step.
+    script = src / "tools_webrtc/ios/build_ios_libs.py"
+    original = script.read_text()
+    required = (
+        "SDK_FRAMEWORK_NAME = 'LiveKitWebRTC.framework'",
+        "SDK_DSYM_NAME = 'LiveKitWebRTC.dSYM'",
+        "SDK_XCFRAMEWORK_NAME = 'LiveKitWebRTC.xcframework'",
+    )
+    replacements = (
+        ("dylib_path = os.path.join(SDK_FRAMEWORK_NAME, 'WebRTC')",
+         "dylib_path = os.path.join(SDK_FRAMEWORK_NAME, 'LiveKitWebRTC')"),
+        ("'DWARF', 'WebRTC')", "'DWARF', 'LiveKitWebRTC')"),
+    )
+    if not all(original.count(value) == 1 for value in required):
+        raise ValueError("Unexpected iOS framework namespace; merge repair refused")
+    for before, after in replacements:
+        if original.count(before) != 1 or after in original:
+            raise ValueError("Unexpected iOS merge script; repair refused")
+    modified = original
+    for before, after in replacements:
+        modified = modified.replace(before, after)
+    compile(modified, str(script), "exec")
+    script.write_text(modified)
+    return script
+
+
 def build_ios_framework(src, minimum_ios, env):
     # Upstream requires --output-dir beneath SRC_DIR. Keep intermediate
     # products inside the disposable checkout, not beside it in work/.
@@ -200,6 +228,9 @@ def build(work, lock):
     receipt["hostCryptoTestsPassed"] = True
     receipt_file.write_text(json.dumps(receipt, indent=2) + "\n")
 
+    merge_script = fix_ios_framework_merge_names(src)
+    receipt["iosMergeScriptSHA256"] = sha256(merge_script)
+    receipt_file.write_text(json.dumps(receipt, indent=2) + "\n")
     framework = build_ios_framework(src, lock["minimumIOS"], env)
     # iOS/simulator have no macOS-style versioned framework symlink layout.
     compile_probe(framework / "ios-arm64/LiveKitWebRTC.framework",
@@ -218,10 +249,12 @@ def build(work, lock):
         if (src / name).is_file():
             shutil.copyfile(src / name, framework / ("UPSTREAM-" + name))
     shutil.copyfile(patch, framework / "QYVEIL-CANDIDATE-PATCH.diff")
+    shutil.copyfile(merge_script, output / "build_ios_libs.py")
     (framework / "QYVEIL-CANDIDATE-NOTICE.txt").write_text(
         "Locally built Qyveil qualification candidate; NOT an upstream release.\n"
         "Source and builder revisions are in source-lock.json in the result bundle.\n"
         "Includes a local fix preserving discard-when-not-ready across option copies.\n"
+        "Includes a local packaging fix for namespaced framework/dSYM merge paths.\n"
         "No live-call, RTP-frame, interoperability or release approval is implied.\n")
     artifact = output / "LiveKitWebRTC.xcframework.zip"
     run(["zip", "-q", "-r", "-y", artifact, framework.name], cwd=framework.parent, env=env)

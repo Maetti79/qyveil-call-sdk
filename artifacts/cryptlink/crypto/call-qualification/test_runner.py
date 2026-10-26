@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Offline build-runner tests. Optional --upstream-header tests the actual C++ struct."""
 import argparse
+import ast
 import hashlib
 import importlib.util
 import json
@@ -18,6 +19,7 @@ spec = importlib.util.spec_from_file_location("call_sdk_builder", HERE / "build_
 builder = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(builder)
 UPSTREAM_HEADER = None
+UPSTREAM_IOS_BUILDER = None
 EXPECTED_HEADER_SHA256 = "97e5f1bdbfc6b9167668b12b895bff7fd72c5906a533e1a961bb78367d7e8a43"
 
 
@@ -135,6 +137,68 @@ class RunnerTests(unittest.TestCase):
             with self.assertRaises(subprocess.CalledProcessError):
                 builder.build_ios_framework(Path("/disposable/source/webrtc/src"), "15.1", {})
 
+    def test_namespaced_ios_merge_uses_existing_executable_and_debug_symbols(self):
+        if UPSTREAM_IOS_BUILDER is None:
+            self.skipTest("Pass --upstream-ios-builder for actual pinned iOS packaging source")
+        # Reproduce only the three constant renames made by pinned apple_prefix.
+        original = UPSTREAM_IOS_BUILDER.read_text()
+        for suffix in ("framework", "dSYM", "xcframework"):
+            before = "'WebRTC." + suffix + "'"
+            self.assertEqual(original.count(before), 1)
+            original = original.replace(before, "'LiveKitWebRTC." + suffix + "'")
+        with tempfile.TemporaryDirectory() as directory:
+            src = Path(directory)
+            script = src / "tools_webrtc/ios/build_ios_libs.py"
+            script.parent.mkdir(parents=True)
+            script.write_text(original)
+            self.assertEqual(builder.fix_ios_framework_merge_names(src), script)
+            modified = script.read_text()
+            # Evaluate the real packaging expressions, without importing Apple
+            # tooling or duplicating the path construction in the test.
+            assignments = {}
+            for node in ast.walk(ast.parse(modified)):
+                if isinstance(node, ast.Assign) and len(node.targets) == 1:
+                    name = getattr(node.targets[0], "id", None)
+                    if name in ("dylib_path", "dsym_path"):
+                        assignments[name] = node.value
+            self.assertEqual(set(assignments), {"dylib_path", "dsym_path"})
+            import os
+            namespace = {"os": os, "SDK_FRAMEWORK_NAME": "LiveKitWebRTC.framework",
+                         "SDK_DSYM_NAME": "LiveKitWebRTC.dSYM"}
+            for name, expression in assignments.items():
+                relative = eval(compile(ast.Expression(expression), str(script), "eval"), namespace)
+                expected = ("LiveKitWebRTC.framework/LiveKitWebRTC" if name == "dylib_path"
+                            else "LiveKitWebRTC.dSYM/Contents/Resources/DWARF/LiveKitWebRTC")
+                self.assertEqual(relative, expected)
+                for platform in ("device_arm64_libs", "simulator_arm64_libs"):
+                    binary = src / platform / expected
+                    binary.parent.mkdir(parents=True, exist_ok=True)
+                    binary.write_bytes(b"test-only-path-fixture")
+                    self.assertTrue((src / platform / relative).is_file())
+            with self.assertRaises(ValueError):
+                builder.fix_ios_framework_merge_names(src)
+            self.assertEqual(script.read_text(), modified, "Repeated repair must not modify source")
+
+    def test_ios_merge_repair_rejects_changed_or_partial_sources_without_writing(self):
+        fixture = (
+            "SDK_FRAMEWORK_NAME = 'LiveKitWebRTC.framework'\n"
+            "SDK_DSYM_NAME = 'LiveKitWebRTC.dSYM'\n"
+            "SDK_XCFRAMEWORK_NAME = 'LiveKitWebRTC.xcframework'\n"
+            "dylib_path = os.path.join(SDK_FRAMEWORK_NAME, 'WebRTC')\n"
+            "dsym_path = os.path.join(SDK_DSYM_NAME, 'Contents', 'Resources', 'DWARF', 'WebRTC')\n"
+        )
+        for bad in (fixture.replace("LiveKitWebRTC.framework", "WebRTC.framework"),
+                    fixture.replace("'DWARF', 'WebRTC'", "'DWARF', 'LiveKitWebRTC'"),
+                    fixture + "dylib_path = os.path.join(SDK_FRAMEWORK_NAME, 'WebRTC')\n"):
+            with self.subTest(source=bad), tempfile.TemporaryDirectory() as directory:
+                src = Path(directory)
+                script = src / "tools_webrtc/ios/build_ios_libs.py"
+                script.parent.mkdir(parents=True)
+                script.write_text(bad)
+                with self.assertRaises(ValueError):
+                    builder.fix_ios_framework_merge_names(src)
+                self.assertEqual(script.read_text(), bad)
+
     def test_manual_only_workflow_does_not_publish_or_change_pods(self):
         root = builder.APP.parents[1]
         workflow_path = root / ".github/workflows/qualify-call-sdk.yml"
@@ -212,8 +276,10 @@ int main() {
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--upstream-header", type=Path)
+    parser.add_argument("--upstream-ios-builder", type=Path)
     args, remaining = parser.parse_known_args()
     UPSTREAM_HEADER = args.upstream_header
+    UPSTREAM_IOS_BUILDER = args.upstream_ios_builder
     if UPSTREAM_HEADER is None:
         print("Offline runner tests only. Actual upstream C++ check not requested.", flush=True)
     unittest.main(argv=[sys.argv[0], *remaining])
