@@ -16,10 +16,11 @@ HERE = Path(__file__).resolve().parent
 REQUIRED = {
     "AudioAES256RoundTrip", "VideoDeltaAES256RoundTrip", "VideoKeyAES256RoundTrip",
     "AudioRejectsTamperWrongAndMissingKeys", "VideoRejectsTamperWrongAndMissingKeys",
+    "TruncatedAudioAndVideoFramesAreDropped",
 }
 SOURCE_HASHES = {
     "api/crypto/frame_crypto_transformer.cc":
-        "d1efb0cc4b9ec30a64230ab59fbd8bb5d0ad3e12b7fb7b8888a9ab493dd3b76d",
+        "38d6ad7b40c7f59e18ae1832ba81862971cdb1ae1df2e2262f1eb682517a7c0e",
     # Exactly the pinned header plus the already-qualified discard-policy fix.
     "api/crypto/frame_crypto_transformer.h":
         "b68a7f032fed43ae107d284690788d348905ca631a1b5c50b24709480c89d7cd",
@@ -63,7 +64,8 @@ def check_checkout(work):
     original = subprocess.check_output([
         "git", "-C", str(src), "show", "HEAD:api/crypto/frame_crypto_transformer_unittest.cc"])
     allowed = original + b'\n#include "api/crypto/qyveil_qualification_tests.inc"\n'
-    if unit.read_bytes() != allowed:
+    with_media = allowed + b'\n#include "api/crypto/qyveil_media_frame_tests.inc"\n'
+    if unit.read_bytes() not in (allowed, with_media):
         raise ValueError("Expected unmodified SDK qualification test translation unit")
     if (not (work / "host-tests/args.gn").is_file() or
             not (work / "result/qualification.json").is_file()):
@@ -90,14 +92,16 @@ def run(work):
     receipt_path = result / "qualification.json"
     receipt_path.write_text(json.dumps(receipt, indent=2) + "\n")
     added = src / "api/crypto/qyveil_media_frame_tests.inc"
-    if added.exists():
-        raise ValueError("Refusing to overwrite an existing media-test include")
+    prior_added = added.read_bytes() if added.exists() else None
+    if prior_added is not None and prior_added != (HERE / "media_frame_tests.inc").read_bytes():
+        raise ValueError("Refusing to overwrite a different media-test include")
     original = unit.read_bytes()
     env = dict(os.environ, DEPOT_TOOLS_UPDATE="0")
     env["PATH"] = str(work / "source/depot_tools") + os.pathsep + env.get("PATH", "")
     try:
         added.write_bytes((HERE / "media_frame_tests.inc").read_bytes())
-        unit.write_bytes(original + b'\n#include "api/crypto/qyveil_media_frame_tests.inc"\n')
+        include = b'\n#include "api/crypto/qyveil_media_frame_tests.inc"\n'
+        unit.write_bytes(original if include in original else original + include)
         subprocess.run(["autoninja", "-C", str(work / "host-tests"), "rtc_unittests"],
                        cwd=src, env=env, check=True, timeout=3600)
         report_path = result / "native-tests.json"
@@ -110,7 +114,10 @@ def run(work):
         receipt["testReportSHA256"] = digest(report_path)
     finally:
         unit.write_bytes(original)
-        added.unlink(missing_ok=True)
+        if prior_added is None:
+            added.unlink(missing_ok=True)
+        else:
+            added.write_bytes(prior_added)
         receipt_path.write_text(json.dumps(receipt, indent=2) + "\n")
     print("Host media-frame tests passed. Real calls remain disabled/unqualified.")
 

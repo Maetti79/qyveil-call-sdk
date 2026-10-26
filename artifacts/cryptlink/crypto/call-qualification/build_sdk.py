@@ -19,6 +19,12 @@ REQUIRED_TESTS = {
     "QyveilCallSDK.CopiesDiscardPolicyAnd256BitSelection",
     "QyveilCallSDK.Hkdf256RoundTripAndTamperRejection",
     "QyveilCallSDK.WrongAndMissingKeysFailAndRatchetStays256Bit",
+    "QyveilMediaFrames.AudioAES256RoundTrip",
+    "QyveilMediaFrames.VideoDeltaAES256RoundTrip",
+    "QyveilMediaFrames.VideoKeyAES256RoundTrip",
+    "QyveilMediaFrames.AudioRejectsTamperWrongAndMissingKeys",
+    "QyveilMediaFrames.VideoRejectsTamperWrongAndMissingKeys",
+    "QyveilMediaFrames.TruncatedAudioAndVideoFramesAreDropped",
 }
 
 
@@ -204,10 +210,14 @@ def build(work, lock):
     patch = HERE / "patches/preserve-discard-policy.diff"
     run(["patch", "--batch", "--forward", "--fuzz=0", "-p1", "-i", patch], cwd=src, env=env)
     shutil.copyfile(HERE / "qualification_tests.inc", src / "api/crypto/qyveil_qualification_tests.inc")
+    shutil.copyfile(HERE / "media_frame_tests.inc", src / "api/crypto/qyveil_media_frame_tests.inc")
     tests = src / "api/crypto/frame_crypto_transformer_unittest.cc"
-    tests.write_text(tests.read_text() + '\n#include "api/crypto/qyveil_qualification_tests.inc"\n')
+    tests.write_text(tests.read_text() + '\n#include "api/crypto/qyveil_qualification_tests.inc"\n'
+                     + '\n#include "api/crypto/qyveil_media_frame_tests.inc"\n')
     receipt["localPatchSHA256"] = sha256(patch)
     receipt["localTestsSHA256"] = sha256(HERE / "qualification_tests.inc")
+    receipt["localMediaTestsSHA256"] = sha256(HERE / "media_frame_tests.inc")
+    receipt["frameSourceSHA256"] = sha256(src / "api/crypto/frame_crypto_transformer.cc")
     receipt_file.write_text(json.dumps(receipt, indent=2) + "\n")
 
     host = work / "host-tests"
@@ -221,11 +231,13 @@ def build(work, lock):
     test_report = output / "native-tests.json"
     run([
         host / "rtc_unittests",
-        "--gtest_filter=FrameCryptor.*:DataPacketCryptor.*:KeyProvider.*:QyveilCallSDK.*",
+        "--gtest_filter=FrameCryptor.*:DataPacketCryptor.*:KeyProvider.*:QyveilCallSDK.*:QyveilMediaFrames.*",
         "--gtest_output=json:" + str(test_report),
     ], cwd=src, env=env)
     check_test_report(json.loads(test_report.read_text()))
     receipt["hostCryptoTestsPassed"] = True
+    receipt["mediaFrameTestsPassed"] = True
+    receipt["truncatedFrameTestsPassed"] = True
     receipt_file.write_text(json.dumps(receipt, indent=2) + "\n")
 
     merge_script = fix_ios_framework_merge_names(src)

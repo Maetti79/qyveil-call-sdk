@@ -206,6 +206,21 @@ TEST(QyveilMediaFrames, AudioRejectsTamperWrongAndMissingKeys) {
 TEST(QyveilMediaFrames, VideoRejectsTamperWrongAndMissingKeys) {
   QyveilMediaRejections(QMedia::kVideoFrame);
 }
+TEST(QyveilMediaFrames, TruncatedAudioAndVideoFramesAreDropped) {
+  // Includes a one-byte encoded frame, previously read before trailer bounds
+  // checks, and frames with a plausible IV length but no complete GCM tag.
+  for (const auto media : {QMedia::kAudioFrame, QMedia::kVideoFrame}) {
+    for (size_t length = 0; length < 31; ++length) {
+      std::vector<uint8_t> truncated(length, 0x37);
+      if (length >= 2) {
+        truncated[length - 2] = 12;
+        truncated[length - 1] = 0;
+      }
+      EXPECT_FALSE(QyveilTransformMedia(media, QDirection::kReceiver, truncated,
+          QyveilMediaProvider(23)).has_value()) << "length=" << length;
+    }
+  }
+}
 
 }  // namespace
 }  // namespace webrtc
