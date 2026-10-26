@@ -39,6 +39,14 @@ class ExportPolicy(unittest.TestCase):
         self.assertNotIn("-exportArchive", build)
         self.assertIn("--locked", Path(__file__).with_name("build-rust-macos.sh").read_text())
 
+    def test_runner_context_not_used_in_job_environment(self):
+        workflow = Path(__file__).with_name("github-workflow.yml").read_text()
+        job_environment = workflow.split("    env:\n", 1)[1].split("    steps:\n", 1)[0]
+        self.assertNotIn("${{ runner.", job_environment)
+        # Output falls back to the shell RUNNER_TEMP inside the build step.
+        build = Path(__file__).with_name("build-unsigned.sh").read_text()
+        self.assertIn('${RUNNER_TEMP:-/tmp}/qyveil-unsigned', build)
+
 
 if __name__ == "__main__":
     unittest.main()

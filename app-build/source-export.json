@@ -2093,11 +2093,11 @@
     },
     {
       "path": "scripts/ios-build/github-workflow.yml",
-      "sha256": "df983520830f14315223fb6d797cdf4a7c8c136264718f1fb63decd468d64673"
+      "sha256": "6dce2fa89f51ca0ffba0593a548b20d482d6114d109451e8e3a1ad5fba7fa58d"
     },
     {
       "path": "scripts/ios-build/test-export.py",
-      "sha256": "482eee1f93fcddda13ef4072dd025bbf9be3834778d058e12425b4d1cf28f4d3"
+      "sha256": "8199ec6083f105a457fd8ae8f84fae34b58a76df2313075ba78cfa867f3eba58"
     },
     {
       "path": "scripts/ios-build/verify-export.py",
