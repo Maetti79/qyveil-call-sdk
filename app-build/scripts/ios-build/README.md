@@ -12,6 +12,14 @@ The new workflow is manual-only and refuses to run in a public repository.
 Never upload `.env` files, Apple certificates, device/test data, the workspace's
 Git history, build caches, or the native SDK Vendor directory.
 
+The QR qualification screen is an Expo Router route and is included in the
+JavaScript bundle even without opening it. Its synthetic QR runtime is explicitly
+included; unrelated MLS qualification fixtures and outputs remain excluded.
+Run `python3 scripts/ios-build/test-export.py` before uploading a snapshot to
+check that app alias imports are available in the exported source selection.
+The workflow's source-verification step also runs these checks before installing
+dependencies or compiling Rust and iOS sources.
+
 1. Run the source exporter into a new root `generated-artifacts/` directory.
 2. In the exported directory, resolve a separate pnpm lock with
    `pnpm install --lockfile-only --ignore-scripts`. The export permits Darwin

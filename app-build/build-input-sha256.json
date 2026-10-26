@@ -518,17 +518,18 @@
     "patches/rust/openmls_rust_crypto-0.6.0/src/rand_shim.rs": "8033c9bc5e45e964213f5fa6d469867f15a4042a1c7c2ca435aea8e087cf3351",
     "pnpm-lock.yaml": "27e582c6132f38b0d8e30b3a75aafdcbcce7ad4ca72d91b7c8008578ae15879f",
     "pnpm-workspace.yaml": "99c6a9d35569a77f52ccf6781c0f72c36cff4b9087b986fc0f456c702a2645b4",
-    "scripts/ios-build/README.md": "198e3b27cf6e513cff574808e56ca0e6174ad6371bb4a4cdc611a035852d0498",
+    "scripts/ios-build/README.md": "04f4578a3a419d5fc6d9ad4f718f8f28b210a09dce6409480b83b4b18853270a",
     "scripts/ios-build/build-rust-macos.sh": "fe4ac0ae1c9fcd074388e61549c06d27ab4c39ec4811fd1833b4af09532d7106",
     "scripts/ios-build/build-unsigned.sh": "196a045126102594e57e097099b0db3f16feb4ba90d5e7b4f8abafae8e1bc4ad",
-    "scripts/ios-build/export-source.py": "443c22e9e40e4b1e20ee76a13253c5617e7db8dd0d249ef902ab2008ca723303",
+    "scripts/ios-build/export-source.py": "a9e3c4d80f6fd88850f6827be6d6ed626865ba61dc4140387e0294e9e643a4e3",
     "scripts/ios-build/github-workflow.yml": "8bdc9f54a1aaaff8272d0395799376b4ce68dcb747b895f9897423147846c015",
-    "scripts/ios-build/test-export.py": "62c32617addb7689f020aa97e7e1672ecc4aadcb4ecbd06d759f494f1f43bd2a",
-    "scripts/ios-build/verify-export.py": "096854d8ed501a591ab755a3540101994296b80e85699a2a9b75c9eb84b9444b",
-    "source-export.json": "5b8988278696cb277dc0ed081e30b7c93ea6dd21f04685131883637893897930",
+    "scripts/ios-build/test-export.py": "a4e3aec3ae21aaaede54f2e5a4ba28d90fb16fd0c08f0b58d80019af1ea1a2bf",
+    "scripts/ios-build/verify-export.py": "a3fd7b983fd13b908925f65232f93209bfc20d366aaf6a309982b8f27453bc89",
+    "source-export.json": "ae00b8410ca549748f2a2ffc23f8eb89326ed4ba1960959069769f950db3a885",
     "tsconfig.base.json": "2dfaa6f6168f618e0e6deff048c17e4f5f73d59325bd935d471905ae6773585c",
     "artifacts/cryptlink/crypto/call-qualification/build-package-lock.json": "1636e3a3391b42e68b26bda387c3502e8dcc985e042a151cf166a331c72acbcc",
     "artifacts/cryptlink/crypto/call-qualification/prepare_build_package.py": "f6f8492c2548aaf13d8a5145443bd6c53a8706d76875a217a60252e0697150e7",
-    "artifacts/cryptlink/crypto/call-qualification/test_build_package.py": "f15c1e86485025ca0f794d5b7cf587c8e09756ca800e2fb82b9499c162c98b81"
+    "artifacts/cryptlink/crypto/call-qualification/test_build_package.py": "f15c1e86485025ca0f794d5b7cf587c8e09756ca800e2fb82b9499c162c98b81",
+    "artifacts/cryptlink/crypto/mls-qualification/transport/qr-runtime.ts": "3c9724b67fd2a3a139e46806ed517cd7d4dcd7c0356394e5e5a46ac95b5ec3e4"
   }
 }

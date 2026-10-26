@@ -13,6 +13,9 @@ PREFIXES = (
 )
 ROOT_FILES = {"package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", ".npmrc", "tsconfig.base.json"}
 DENIED_PARTS = {"node_modules", "target", "Vendor", ".expo", ".cache", ".replit-artifact", "__pycache__"}
+APP_RUNTIME_FILES = {
+    "artifacts/cryptlink/crypto/mls-qualification/transport/qr-runtime.ts",
+}
 
 
 def allowed(name):
@@ -28,7 +31,7 @@ def allowed(name):
         "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/rust-licenses/",
     )) or name == "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/THIRD_PARTY_NOTICES.txt":
         return False
-    if name.startswith("artifacts/cryptlink/crypto/") and not name.startswith((
+    if name.startswith("artifacts/cryptlink/crypto/") and name not in APP_RUNTIME_FILES and not name.startswith((
         "artifacts/cryptlink/crypto/olm-qualification/",
         "artifacts/cryptlink/crypto/call-qualification/",
     )):

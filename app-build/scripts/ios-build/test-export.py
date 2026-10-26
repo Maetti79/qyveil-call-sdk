@@ -1,6 +1,7 @@
 import importlib.util
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -15,6 +16,7 @@ class ExportPolicy(unittest.TestCase):
     def test_required_sources(self):
         for name in ("artifacts/cryptlink/app.json", "artifacts/cryptlink/modules/cryptlink-guard/ios/Privacy.swift",
                      "artifacts/cryptlink/crypto/olm-qualification/Cargo.lock", "patches/rust/core-models-0.0.7/Cargo.toml",
+                     "artifacts/cryptlink/crypto/mls-qualification/transport/qr-runtime.ts",
                      "lib/transport-protocol/src/index.ts", "scripts/ios-build/github-workflow.yml"):
             self.assertTrue(export_source.allowed(name), name)
 
@@ -30,6 +32,38 @@ class ExportPolicy(unittest.TestCase):
                      "artifacts/api-server/src/index.ts", "node_modules/file",
                      "artifacts/cryptlink/crypto/mls-qualification/transport/test.txt"):
             self.assertFalse(export_source.allowed(name), name)
+
+    def test_export_includes_app_alias_imports(self):
+        """Router screens are bundled even if no navigation button opens them."""
+        root = export_source.ROOT
+        inventory = root / "build-input-sha256.json"
+        if inventory.is_file():
+            # A private GitHub snapshot lives below the repository's app-build/
+            # directory; git ls-files there would return repository-prefixed paths.
+            names = list(json.loads(inventory.read_text())["files"])
+        else:
+            names = subprocess.check_output(
+                ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"], cwd=root
+            ).decode().split("\0")
+        app = root / "artifacts/cryptlink"
+        missing = []
+        for name in sorted(set(filter(None, names))):
+            if not name.startswith("artifacts/cryptlink/") or not export_source.allowed(name):
+                continue
+            if Path(name).suffix not in {".ts", ".tsx", ".js", ".jsx", ".mjs"}:
+                continue
+            for match in re.finditer(r"""(?:from\s*|import\s*\(\s*|require\s*\(\s*)['"](@/[^'"]+)['"]""",
+                                     (root / name).read_text()):
+                target = app / match.group(1)[2:]
+                candidates = [target]
+                for platform in ("", ".ios", ".native", ".web"):
+                    for suffix in (".ts", ".tsx", ".js", ".jsx", ".json"):
+                        candidates.extend((Path(str(target) + platform + suffix),
+                                           target / ("index" + platform + suffix)))
+                if not any(p.is_file() and export_source.allowed(p.relative_to(root).as_posix())
+                           for p in candidates):
+                    missing.append(f"{name}: {match.group(1)}")
+        self.assertEqual(missing, [], "App imports missing from exported sources")
 
     def test_workflow_no_signing_or_automatic_build(self):
         workflow = Path(__file__).with_name("github-workflow.yml").read_text()

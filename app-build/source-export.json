@@ -2097,7 +2097,7 @@
     },
     {
       "path": "scripts/ios-build/export-source.py",
-      "sha256": "443c22e9e40e4b1e20ee76a13253c5617e7db8dd0d249ef902ab2008ca723303"
+      "sha256": "a9e3c4d80f6fd88850f6827be6d6ed626865ba61dc4140387e0294e9e643a4e3"
     },
     {
       "path": "scripts/ios-build/github-workflow.yml",
@@ -2105,19 +2105,23 @@
     },
     {
       "path": "scripts/ios-build/README.md",
-      "sha256": "198e3b27cf6e513cff574808e56ca0e6174ad6371bb4a4cdc611a035852d0498"
+      "sha256": "04f4578a3a419d5fc6d9ad4f718f8f28b210a09dce6409480b83b4b18853270a"
     },
     {
       "path": "scripts/ios-build/test-export.py",
-      "sha256": "62c32617addb7689f020aa97e7e1672ecc4aadcb4ecbd06d759f494f1f43bd2a"
+      "sha256": "a4e3aec3ae21aaaede54f2e5a4ba28d90fb16fd0c08f0b58d80019af1ea1a2bf"
     },
     {
       "path": "scripts/ios-build/verify-export.py",
-      "sha256": "096854d8ed501a591ab755a3540101994296b80e85699a2a9b75c9eb84b9444b"
+      "sha256": "a3fd7b983fd13b908925f65232f93209bfc20d366aaf6a309982b8f27453bc89"
     },
     {
       "path": "tsconfig.base.json",
       "sha256": "2dfaa6f6168f618e0e6deff048c17e4f5f73d59325bd935d471905ae6773585c"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/mls-qualification/transport/qr-runtime.ts",
+      "sha256": "3c9724b67fd2a3a139e46806ed517cd7d4dcd7c0356394e5e5a46ac95b5ec3e4"
     }
   ]
 }
