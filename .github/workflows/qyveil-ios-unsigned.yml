@@ -1,0 +1,76 @@
+name: Compile complete Qyveil iOS app (unsigned)
+
+# Manual only. No paid runner starts merely because source was uploaded.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: qyveil-ios-unsigned
+  cancel-in-progress: false
+
+jobs:
+  compile-app:
+    if: github.event.repository.private == true
+    runs-on: macos-26
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: app-build
+        shell: bash
+    env:
+      CI: "1"
+      QYVEIL_BUILD_OUTPUT: ${{ runner.temp }}/qyveil-unsigned
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Show Apple build tools
+        run: |
+          python3 scripts/ios-build/verify-export.py
+          xcodebuild -version
+          pod --version
+          python3 --version
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+      - name: Install pinned package manager and app dependencies
+        run: |
+          npm install --global pnpm@10.26.1
+          pnpm install --frozen-lockfile
+      - name: Download the pinned private SDK artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir -p generated-artifacts/call-sdk
+          gh api "repos/$GH_REPO/actions/artifacts/12672891307/zip" \
+            > generated-artifacts/call-sdk/github-candidate.zip
+          python3 artifacts/cryptlink/crypto/call-qualification/import_candidate.py \
+            generated-artifacts/call-sdk/github-candidate.zip --install
+      - name: Build native cryptography from locked Rust source
+        run: bash scripts/ios-build/build-rust-macos.sh
+      - name: Verify application inputs
+        run: |
+          node artifacts/cryptlink/scripts/check-live-call-build.mjs
+          node artifacts/cryptlink/scripts/test-live-calls.mjs
+          node artifacts/cryptlink/scripts/test-native-freshness.mjs
+      - name: Compile the full unsigned application
+        run: bash scripts/ios-build/build-unsigned.sh
+      - name: Keep private build output and failure logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: qyveil-ios-unsigned
+          path: |
+            ${{ runner.temp }}/qyveil-unsigned/Qyveil-unsigned.app.zip
+            ${{ runner.temp }}/qyveil-unsigned/Qyveil.xcresult
+            ${{ runner.temp }}/qyveil-unsigned/xcodebuild.log
+            ${{ runner.temp }}/qyveil-unsigned/*evidence.json
+            ${{ runner.temp }}/qyveil-unsigned/*qualification.json
+            ${{ runner.temp }}/qyveil-unsigned/SCOPE.txt
+          if-no-files-found: warn
+          retention-days: 7
