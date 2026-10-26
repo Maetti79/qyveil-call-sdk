@@ -37,10 +37,30 @@ Pod::Spec.new do |s|
     end
     # Exact installed file bytes, not only a copied receipt, must match.
     inventory_bytes = File.read(File.join(vendor, 'file-sha256.json'))
-    raise 'Call SDK inventory changed' unless Digest::SHA256.hexdigest(inventory_bytes) == lock['fileInventorySHA256']
+    metadata_files = ['candidate-lock.json', 'file-sha256.json']
+    expected_inventory_hash = lock['fileInventorySHA256']
+    if File.exist?(File.join(vendor, 'build-package-lock.json'))
+      build_profile_path = File.expand_path('../../../crypto/call-qualification/build-package-lock.json', __dir__)
+      build_profile = JSON.parse(File.read(build_profile_path))
+      installed_profile = JSON.parse(File.read(File.join(vendor, 'build-package-lock.json')))
+      unless installed_profile == build_profile && build_profile['schema'] == 1 &&
+             build_profile['profile'] == 'no-debug-symbols' &&
+             build_profile['qualifiedBundleSHA256'] == lock['bundleSHA256'] &&
+             build_profile['qualifiedInventorySHA256'] == lock['fileInventorySHA256'] &&
+             build_profile['executableBytesChanged'] == false && build_profile['releaseReady'] == false
+        raise 'Invalid reduced SDK profile'
+      end
+      qualified_bytes = File.read(File.join(vendor, 'qualified-file-sha256.json'))
+      raise 'Qualified SDK inventory changed' unless Digest::SHA256.hexdigest(qualified_bytes) == lock['fileInventorySHA256']
+      expected_inventory_hash = build_profile['buildInventorySHA256']
+      metadata_files += ['qualified-file-sha256.json', 'build-package-lock.json']
+    end
+    raise 'Call SDK inventory changed' unless Digest::SHA256.hexdigest(inventory_bytes) == expected_inventory_hash
     inventory = JSON.parse(inventory_bytes)
-    actual = Dir.glob(File.join(vendor, '**/*')).select { |p| File.file?(p) }.map { |p| p.delete_prefix(vendor + '/') }
-    expected = inventory.keys + ['candidate-lock.json', 'file-sha256.json']
+    sdk_entries = Dir.glob(File.join(vendor, '**/*'), File::FNM_DOTMATCH)
+    raise 'Call SDK symlinks are forbidden' if sdk_entries.any? { |p| File.symlink?(p) }
+    actual = sdk_entries.select { |p| File.file?(p) }.map { |p| p.delete_prefix(vendor + '/') }
+    expected = inventory.keys + metadata_files
     raise 'Call SDK cache has missing or extra files' unless actual.sort == expected.sort
     inventory.each do |relative, expected|
       # CocoaPods evals podspecs in a binding containing its own Pathname `path`.

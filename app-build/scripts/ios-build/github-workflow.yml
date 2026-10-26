@@ -49,7 +49,7 @@ jobs:
           gh api "repos/$GH_REPO/actions/artifacts/12672891307/zip" \
             > generated-artifacts/call-sdk/github-candidate.zip
           python3 artifacts/cryptlink/crypto/call-qualification/import_candidate.py \
-            generated-artifacts/call-sdk/github-candidate.zip --install
+            generated-artifacts/call-sdk/github-candidate.zip --install --without-debug-symbols
       - name: Build native cryptography from locked Rust source
         run: bash scripts/ios-build/build-rust-macos.sh
       - name: Verify application inputs

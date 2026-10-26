@@ -46,6 +46,16 @@ retaining the local Cargo patches and AES target features. UniFFI bindings and
 license/provenance files are regenerated on the Apple runner. This is new Apple
 build evidence, not a copy of the prior cross-compile receipt.
 
+The importer uses `--install --without-debug-symbols` for the separate pinned
+build profile. It first verifies the entire original qualification bundle,
+then omits only the six approved dSYM files and removes their XCFramework
+Info.plist references. Runtime binaries, headers, licenses and qualification
+evidence retain their exact original hashes. The full original inventory and
+candidate pins are retained beside the reduced inventory. Both profiles are
+verified strictly by CocoaPods; additional files and symlinks are rejected.
+The original symbols remain in private App Storage for later crash analysis;
+do not delete or publish the original qualification bundle.
+
 Expo prebuild generates the native project from the existing static app.json.
 CocoaPods checks the SDK inventory. Xcode builds Release for generic iOS with
 code signing disabled, including the namespaced call SDK alongside message

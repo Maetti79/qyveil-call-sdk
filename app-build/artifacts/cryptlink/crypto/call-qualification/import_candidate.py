@@ -166,9 +166,16 @@ if __name__ == "__main__":
     parser.add_argument("bundle", type=Path)
     parser.add_argument("--install", action="store_true",
                         help="Create ignored native Vendor cache after all checks pass")
+    parser.add_argument("--without-debug-symbols", action="store_true",
+                        help="Install the separately pinned symbol-free build profile")
     args = parser.parse_args()
+    require(not args.without_debug_symbols or args.install, "Build profile requires --install")
     if args.install:
-        print("Verified candidate installed:", install(args.bundle))
+        if args.without_debug_symbols:
+            from prepare_build_package import install as install_build_package
+            print("Verified build profile installed:", install_build_package(args.bundle)["profile"])
+        else:
+            print("Verified candidate installed:", install(args.bundle))
     else:
         verify_bundle(args.bundle)
         print("Candidate verified. No native dependency enabled. releaseReady=false")
