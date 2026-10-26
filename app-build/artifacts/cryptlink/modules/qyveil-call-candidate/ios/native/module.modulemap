@@ -1,0 +1,5 @@
+module QyveilCallCandidateNative {
+  header "QyveilCallCandidateNative.h"
+  header "QyveilLiveCallNative.h"
+  export *
+}

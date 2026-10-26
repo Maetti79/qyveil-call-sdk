@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import { pinVerifier, connectionPinVerifier, equalVerifier, nextFailure, parseLockConfig, validPin, validAppPin, validUnlockPin } from '../lib/app-lock.ts';
+import { beginRead, hideRead, readDeadline } from '../lib/reading.ts';
+const pepper = 'ab'.repeat(32), salt = 'cd'.repeat(16);
+const hash = await pinVerifier('00012345', pepper, salt);
+assert.ok(equalVerifier(hash, await pinVerifier('00012345', pepper, salt)));
+assert.ok(!equalVerifier(hash, await pinVerifier('00012346', pepper, salt)));
+assert.ok(!equalVerifier(hash, await pinVerifier('00012345', 'ef'.repeat(32), salt)));
+await assert.rejects(pinVerifier('012345', pepper, salt), /PIN/);
+assert.ok(equalVerifier(await connectionPinVerifier('012345', pepper, salt), await connectionPinVerifier('012345', pepper, salt)));
+assert.ok(validPin('000001'));
+assert.ok(!validPin('12345'));
+assert.ok(!validPin('1234567'));
+assert.ok(validAppPin('00123456'));
+for (const invalid of ['123456', '1234567', '123456789', '1234567a', '１２３４５６７８']) assert.ok(!validAppPin(invalid));
+assert.ok(!validUnlockPin('012345'));
+assert.ok(validUnlockPin('00123456'));
+assert.ok(!validUnlockPin('1234567'));
+const eight = await pinVerifier('00123456', pepper, salt);
+assert.ok(equalVerifier(eight, await pinVerifier('00123456', pepper, salt)));
+assert.ok(!equalVerifier(eight, hash));
+let config = { v: 1, salt, verifier: hash, biometric: false, failures: 0, blockedUntil: 0 };
+assert.deepEqual(parseLockConfig(JSON.stringify(config)), config);
+assert.throws(() => parseLockConfig('{}'));
+let now = 1000;
+for (const [index, seconds] of [0, 0, 5, 60, 1800, 7200, 43200, 43200].entries()) {
+  config = nextFailure(config, now);
+  assert.equal(config.failures, index + 1);
+  assert.equal(config.blockedUntil, now + seconds * 1000);
+  // Persistence roundtrip preserves both count and expiry across a restart.
+  assert.deepEqual(parseLockConfig(JSON.stringify(config)), config);
+  now = config.blockedUntil + 1;
+}
+for (let i = 0; i < 100; i++) config = nextFailure(config, now);
+assert.equal(config.failures, 100);
+assert.equal(config.blockedUntil, now + 43200 * 1000);
+// Successful verification resets these fields in both PIN providers.
+const reset = { ...config, failures: 0, blockedUntil: 0 };
+const afterReset = nextFailure(reset, now);
+assert.equal(afterReset.failures, 1);
+assert.equal(afterReset.blockedUntil, now);
+const first = beginRead(); assert.ok(first());
+const second = beginRead(); assert.ok(!first()); assert.ok(second());
+hideRead(); assert.ok(!second());
+const deadline = readDeadline(100, 1000);
+assert.ok(!deadline.expired(15099, 15999));
+assert.ok(deadline.expired(15100, 16000));
+assert.ok(deadline.expired(200, 17000));
+assert.ok(deadline.expired(200, 999));
+console.log('PIN, throttling, single-read leases and expiry checks passed. Native storage/biometrics are not covered.');

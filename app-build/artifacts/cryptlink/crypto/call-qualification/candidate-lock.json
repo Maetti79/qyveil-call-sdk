@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "repository": "Maetti79/qyveil-call-sdk",
+  "commit": "b58754df0508b141b7e54f7f33bfdbcdb1a6b4b6",
+  "workflowRun": 40364658025,
+  "githubArtifact": 12672891307,
+  "bundleSHA256": "f9c9c60e55be1c912f95aa0a7050e9c3be4f2d289b67e7ddfd4af6b2ebac206b",
+  "frameworkSHA256": "2df6863f0cd8b4ac586792ebb3a0d852ef2fac344c6238f754312566c6b0b4a2",
+  "fileInventorySHA256": "29297b15865a6bebbac1a9069cafbaa5e18e7c7ead38a5b1a45df7af3b398589",
+  "releaseReady": false
+}

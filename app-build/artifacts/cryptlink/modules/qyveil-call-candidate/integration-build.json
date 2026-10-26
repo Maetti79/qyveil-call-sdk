@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "includeSDKForIntegrationTest": true,
+  "enableCalls": false,
+  "includeExperimentalLiveCalls": true
+}

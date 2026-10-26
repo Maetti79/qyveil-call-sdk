@@ -1,0 +1,84 @@
+{
+  "expo": {
+    "name": "Qyveil",
+    "slug": "cryptlink",
+    "version": "1.0.2",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "cryptlink",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "buildNumber": "3",
+      "icon": "./assets/images/icon.png",
+      "supportsTablet": false,
+      "bundleIdentifier": "app.cryptlink.com",
+      "associatedDomains": [],
+      "entitlements": {
+        "aps-environment": "production"
+      },
+      "infoPlist": {
+        "UIBackgroundModes": ["remote-notification"],
+        "QyveilAPNsEnvironment": "production",
+        "ITSAppUsesNonExemptEncryption": true,
+        "NSLocationWhenInUseUsageDescription": "Qyveil verwendet deinen Standort nur auf deinen Wunsch, um ihn als verschlüsselte Nachricht zu teilen. Kein Live-Tracking.",
+        "NSPhotoLibraryUsageDescription": "Wähle ein Bild aus, das Qyveil verkleinert und verschlüsselt an deinen Kontakt sendet.",
+        "NSMicrophoneUsageDescription": "Qyveil verwendet das Mikrofon auf deinen Wunsch für verschlüsselte Audio- und Videoanrufe, Sprachnachrichten oder den Audioempfang verschlüsselter Daten. Sprachaufnahmen werden bis zum Verschlüsseln oder Verwerfen vorübergehend auf dem Gerät gespeichert.",
+        "NSLocalNetworkUsageDescription": "Qyveil überträgt Kopplungspakete und verschlüsselte Nachrichten direkt zwischen nahen iPhones, nur wenn du die Direktübertragung öffnest.",
+        "NSBonjourServices": ["_qyveil-msg._tcp", "_qyveil-pair._tcp"]
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "backgroundColor": "#000000",
+        "monochromeImage": "./assets/images/monochrome-icon.png"
+      },
+      "package": "app.cryptlink.mobile",
+      "allowBackup": false,
+      "intentFilters": []
+    },
+    "web": {
+      "favicon": "./assets/images/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-dev-client",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Qyveil verwendet die Kamera zum Scannen von Codes, für Fotos und auf deinen Wunsch für verschlüsselte Videoanrufe.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-secure-store",
+        {
+          "configureAndroidBackup": true
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Qyveil schützt den Nachrichtenspeicher mit der App-PIN. Face ID ersetzt diese PIN nicht."
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/icon.png",
+          "imageWidth": 120,
+          "resizeMode": "contain",
+          "backgroundColor": "#000000"
+        }
+      ]
+    ],
+    "extra": {
+      "transportOrigin": "https://qyveil.com",
+      "httpsDomain": ""
+    },
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}

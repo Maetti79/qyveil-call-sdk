@@ -1,0 +1,63 @@
+[package]
+name = "qyveil-olm-qualification"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT"
+
+[lib]
+crate-type = ["rlib", "cdylib", "staticlib"]
+
+[features]
+web = ["dep:wasm-bindgen", "vodozemac/wasm_js", "dep:aes-gcm", "dep:chacha20poly1305", "dep:getrandom", "getrandom/wasm_js", "dep:zeroize", "pq", "openmls/js", "openmls/js-test"]
+native = ["dep:uniffi", "dep:rusqlite", "dep:aes-gcm", "dep:chacha20poly1305", "dep:getrandom", "dep:zeroize", "dep:argon2", "pq"]
+pq = ["dep:openmls", "dep:openmls_traits", "dep:openmls_basic_credential", "dep:openmls_rust_crypto", "dep:openmls_memory_storage", "dep:base64", "dep:argon2"]
+bindings-tools = ["native", "uniffi/cli"]
+
+[[bin]]
+name = "generate-bindings"
+path = "tools/generate-bindings.rs"
+required-features = ["bindings-tools"]
+
+[dependencies]
+argon2 = { version = "0.5.3", features = ["zeroize"], optional = true }
+vodozemac = { version = "=0.11.1", default-features = false, features = ["experimental-session-config"] }
+serde_json = "1"
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+openmls = { version = "=0.9.1", features = ["draft-ietf-mls-pq-ciphersuites"], optional = true }
+openmls_traits = { version = "=0.6.0", features = ["draft-ietf-mls-pq-ciphersuites"], optional = true }
+openmls_basic_credential = { version = "=0.6.0", features = ["draft-ietf-mls-pq-ciphersuites"], optional = true }
+openmls_rust_crypto = { version = "=0.6.0", features = ["draft-ietf-mls-pq-ciphersuites"], optional = true }
+openmls_memory_storage = { version = "=0.6.0", optional = true }
+base64 = { version = "=0.22.1", optional = true }
+sha2 = "0.11"
+wasm-bindgen = { version = "0.2", optional = true }
+uniffi = { version = "0.29", optional = true }
+chacha20poly1305 = { version = "0.11", optional = true }
+aes-gcm = { version = "=0.11.1", features = ["zeroize"], optional = true }
+getrandom = { version = "0.4", optional = true }
+zeroize = { version = "1.9", features = ["derive"], optional = true }
+
+# Apple supplies sqlite3 at final application link time. Avoid compiling its C
+# amalgamation against an unavailable Apple SDK in the Linux workspace.
+[target.'cfg(target_vendor = "apple")'.dependencies]
+rusqlite = { version = "0.37", optional = true }
+
+[target.'cfg(not(target_vendor = "apple"))'.dependencies]
+rusqlite = { version = "0.37", features = ["bundled"], optional = true }
+
+[dev-dependencies]
+tempfile = "3"
+# Exercise the patched optional provider without selecting it for app messaging.
+openmls_libcrux_crypto = { version = "=0.4.0", features = ["draft-ietf-mls-pq-ciphersuites"] }
+
+[patch.crates-io]
+# Preserve the UniFFI ABI and selected RustCrypto provider; patch only their
+# transitive dependency manifests. See patches/rust/README.md at workspace root.
+askama_derive = { path = "../../../../patches/rust/askama_derive-0.13.1" }
+openmls_libcrux_crypto = { path = "../../../../patches/rust/openmls_libcrux_crypto-0.4.0" }
+openmls_rust_crypto = { path = "../../../../patches/rust/openmls_rust_crypto-0.6.0" }
+core-models = { path = "../../../../patches/rust/core-models-0.0.7" }
+
+[workspace]

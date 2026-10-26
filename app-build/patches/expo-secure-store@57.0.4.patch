@@ -1,0 +1,20 @@
+diff --git a/ios/SecureStoreModule.swift b/ios/SecureStoreModule.swift
+--- a/ios/SecureStoreModule.swift
++++ b/ios/SecureStoreModule.swift
+@@ -43,1 +43,4 @@
+     AsyncFunction("deleteValueWithKeyAsync") { (key: String, options: SecureStoreOptions) in
++      if key.hasPrefix("cryptlink.vault-key.") {
++        throw InvalidKeyException()
++      }
+@@ -68,1 +68,6 @@
+   private func get(with key: String, options: SecureStoreOptions) throws -> String? {
++    // Qyveil: quarantine legacy vault keys at the NATIVE bridge boundary.
++    // Covers sync/async getters regardless of the caller's keychain options.
++    if key.hasPrefix("cryptlink.vault-key.") {
++      throw InvalidKeyException()
++    }
+@@ -89,1 +97,4 @@
+   private func set(value: String, with key: String, options: SecureStoreOptions) throws -> Bool {
++    if key.hasPrefix("cryptlink.vault-key.") {
++      throw InvalidKeyException()
++    }

@@ -1,0 +1,4 @@
+module QyveilAudioCore {
+  header "qyveil_audio.h"
+  export *
+}

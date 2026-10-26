@@ -1,0 +1,2111 @@
+{
+  "schema": 1,
+  "purpose": "Unsigned iOS compilation only; no signing or submission",
+  "transformations": [
+    "Permit Darwin optional packages",
+    "Omit Replit connector dependency",
+    "Pin pnpm; regenerate and review exported dependency lock"
+  ],
+  "workspaceInputs": [
+    {
+      "path": ".npmrc",
+      "sha256": "1ded4f26f4851b35dae702edd5719d1be5ff31db6983858d088d5e6593ea7c99"
+    },
+    {
+      "path": "artifacts/cryptlink/.gitignore",
+      "sha256": "c8ec27a6d40825e308c5142bf307a63d3ce3d03302ac5bcf63f7ff87eb66937f"
+    },
+    {
+      "path": "artifacts/cryptlink/AUDIO-PROFILE-TESTING.md",
+      "sha256": "be35516205ad3ed37772f4baa254e912276fe43b2eca384ef43e28d6e50a5e57"
+    },
+    {
+      "path": "artifacts/cryptlink/AUTOMATIC-READING.md",
+      "sha256": "7e9c6f695846820a9e718b5b69cd562e2a58316efab22b65a6e97c7028677dc6"
+    },
+    {
+      "path": "artifacts/cryptlink/DEVICE-BINDING.md",
+      "sha256": "7c07c1f8d1c9481ee90f72cc55f34967de88b049a9a520cd7573551f9bea87b7"
+    },
+    {
+      "path": "artifacts/cryptlink/IMAGE-ATTACHMENTS.md",
+      "sha256": "491c1ca6efa169ab9c1bb7dbb41a9edcd800d8eada9a668ebbd4f6a0ac8265e8"
+    },
+    {
+      "path": "artifacts/cryptlink/MESSAGE-OPTIONS.md",
+      "sha256": "6df292ad65bcb475fa9c77d2ca0eb23f71f22441ea190870e42c1bdffe03d607"
+    },
+    {
+      "path": "artifacts/cryptlink/PANIC-PIN.md",
+      "sha256": "5705bdab73146fbb8564eaea57a974231015f2c83eaae8f520188149a5b3a662"
+    },
+    {
+      "path": "artifacts/cryptlink/RATCHET-LIBRARY-REVIEW.md",
+      "sha256": "0c2dea7c796df76c88f0112190d72f915b953656270ef1ba523f4d809778c49f"
+    },
+    {
+      "path": "artifacts/cryptlink/README.md",
+      "sha256": "f93ab60b2172d128b664ae608bcb90c64bbd6cbc4819407a4c08b5c770d045a0"
+    },
+    {
+      "path": "artifacts/cryptlink/SECURE-TRANSPORT-SETUP.md",
+      "sha256": "e8adbdcc63b5b8d767b314226eb4e75a242bab578da64ebe1cdc93eae5860f95"
+    },
+    {
+      "path": "artifacts/cryptlink/SECURITY-READINESS-2026-10-24.md",
+      "sha256": "f7e0a8d77247e9b4b14cd354f394f624cfedf0954b33c12e5f7bbf510244931b"
+    },
+    {
+      "path": "artifacts/cryptlink/SECURITY.md",
+      "sha256": "92c619dffdea76eae16aa702132e14735e9c3bef87e4a3ea8812e389470c129e"
+    },
+    {
+      "path": "artifacts/cryptlink/TESTFLIGHT-EVIDENCE-TEMPLATE.md",
+      "sha256": "b603f9cfb9cd4f371b1278177c213326cec432a714a5ff25a9c5a68536846f07"
+    },
+    {
+      "path": "artifacts/cryptlink/TESTFLIGHT-PRIVACY-CHECKLIST.md",
+      "sha256": "b919452f1b5ffa90276a5219601f00bca0236ccbebc9e67bca5b3c9920dc04e6"
+    },
+    {
+      "path": "artifacts/cryptlink/VERIFICATION.md",
+      "sha256": "c6f98ec53d9bf996187281172a0106a8bf98b281765347de1d722f1de797bb48"
+    },
+    {
+      "path": "artifacts/cryptlink/app.json",
+      "sha256": "618e4c01892df3f0dc21a7816c7da9d881458fdd827ff681779057dcac9f06ad"
+    },
+    {
+      "path": "artifacts/cryptlink/app/(tabs)/_layout.tsx",
+      "sha256": "93ccc9d900bd6b5e1c25e2eb7952bb8d9ecfe24ccac051ae452b1d7a8b2d1ea4"
+    },
+    {
+      "path": "artifacts/cryptlink/app/(tabs)/index.tsx",
+      "sha256": "9c1be88b78eaba7a1c9d2f10b9bfb91d33b5c8217b059c03932672bba1a35b4e"
+    },
+    {
+      "path": "artifacts/cryptlink/app/(tabs)/settings.tsx",
+      "sha256": "0c83bdd36709c0b2f289d11789f602b04658a0aaaa8a7624de96aba5b2d1e89b"
+    },
+    {
+      "path": "artifacts/cryptlink/app/+native-intent.tsx",
+      "sha256": "1e071f49a06302af40979ef748ab4cad4057db896a9f7056acdd044b82fbdcdd"
+    },
+    {
+      "path": "artifacts/cryptlink/app/+not-found.tsx",
+      "sha256": "b84ba60b79fb2eb788dac22ef18ac197b41fe23f0774c6ed683205cd1dc7d26e"
+    },
+    {
+      "path": "artifacts/cryptlink/app/_layout.tsx",
+      "sha256": "70b3fa5a8fd68a4ffc8b5d6b0ef11c661f121fdb1cc32f52d483d4ce74d3be0f"
+    },
+    {
+      "path": "artifacts/cryptlink/app/chat/[id].tsx",
+      "sha256": "47f457bc128c2bd97bd0bbb5023a7978ecf5c4dbdcbced69fd79bd767f9cddea"
+    },
+    {
+      "path": "artifacts/cryptlink/app/connect.tsx",
+      "sha256": "3af271487691cdf9dd4b1dfaf3a78078a72ccf3cd46f5a5cab09c0a773b22232"
+    },
+    {
+      "path": "artifacts/cryptlink/app/import.tsx",
+      "sha256": "311e4917498b0534067ed3b93bc77f0509b2d86a91a3491107d5d4705d17778a"
+    },
+    {
+      "path": "artifacts/cryptlink/app/message.tsx",
+      "sha256": "5a188d3f55e1c30cfb3ca3658b843d178dbb3ab866564cc6b63f4a7e8be34f1f"
+    },
+    {
+      "path": "artifacts/cryptlink/app/qr-qualification.tsx",
+      "sha256": "a3719b233b0ac80ccad9fe04a3791e902f44cc6b485b66cf14902458a4224611"
+    },
+    {
+      "path": "artifacts/cryptlink/app/ratchet-lab.tsx",
+      "sha256": "5a2393643232a1f814a885b5e31e70fa7e15ea2f6895eb7ae6d572beb76881ae"
+    },
+    {
+      "path": "artifacts/cryptlink/app/ratchet.tsx",
+      "sha256": "272c99f56d97854d101f3746575f62d8a9c145c911faa3db985e7b6064d2c4c2"
+    },
+    {
+      "path": "artifacts/cryptlink/app/scan.tsx",
+      "sha256": "76b72cf2c576b7527dfc191b8bef6cc870a64cec1c1ccc389e814b4f41ebb9c5"
+    },
+    {
+      "path": "artifacts/cryptlink/assets/icon-kit/README.md",
+      "sha256": "1941245edb3681c7f7a0f1c265f3f168522ad6ee59a47c05226d5c5fde1efc91"
+    },
+    {
+      "path": "artifacts/cryptlink/assets/icon-kit/adaptive-icon.png",
+      "sha256": "a0c77d0eb79544920195ddb0d54d9bb1fc1c78cc575be9515c7fc0e5bfa9ee90"
+    },
+    {
+      "path": "artifacts/cryptlink/assets/icon-kit/android-adaptive-foreground.svg",
+      "sha256": "4158492550f900ad81321a8a494e17a26f49e6baabf6b8a877955a867170c87f"
+    },
+    {
+      "path": "artifacts/cryptlink/assets/icon-kit/android-monochrome.svg",
+      "sha256": "c7ea82a99d294cf3a51674f6f36ce34d243c54438278bb2ccc86b84da5edab30"
+    },
+    {
+      "path": "artifacts/cryptlink/assets/icon-kit/apple-touch-icon.png",
+      "sha256": "90f5f279cc1da28bba64136d4807fb68ec51c26662261a54304c184561ae7fcf"
+    },
+    {
+      "path": "artifacts/cryptlink/assets/icon-kit/cryptlink-eye-1024.png",
+      "sha256": "1979f54d38d04e69b503de3421d0bd05654f8904b15f1ebbe0e443b491b1023a"
+    },
+    {
+      "path": "artifacts/cryptlink/assets/icon-kit/cryptlink-eye-128.png",
+      "sha256": "1af37244e8aa0d95522d93138e33fb012348c14721cae9434e948005655ebf37"
+    },
+    {
+      "path": "artifacts/cryptlink/assets/icon-kit/cryptlink-eye-16.png",
+      "sha256": "ffaa99a0d4625b9634cf0e81fee9c7daa87ce702adfd60c29c9e58a7962e05dc"
+    },
+    {
+      "path": "artifacts/cryptlink/assets/icon-kit/cryptlink-eye-180.png",
+      "sha256": "90f5f279cc1da28bba64136d4807fb68ec51c26662261a54304c184561ae7fcf"
+    },
+    {
+      "path": "artifacts/cryptlink/assets/icon-kit/cryptlink-eye-192.png",
+      "sha256": "d5d0e8c185dfb39566b5aa94136382cc801023c847a4b07d6736d6a5905c3416"
+    },
+    {
+      "path": "artifacts/cryptlink/assets/icon-kit/cryptlink-eye-256.png",
+      "sha256": "465e63f5702117bdb93b2465057901beb8209e80558312319ca3f5e711835a04"
+    },
+    {
+      "path": "artifacts/cryptlink/assets/icon-kit/cryptlink-eye-32.png",
+      "sha256": "5fbfd144d01ce45c891840a0891cf4ff4dade54616f170bcd945fcbd2a1dfb55"
+    },
+    {
+      "path": "artifacts/cryptlink/assets/icon-kit/cryptlink-eye-48.png",
+      "sha256": "6dee26100327edfc8a78c0f1b2d73a0619e1040b824113be856f4303204deee2"
+    },
+    {
+      "path": "artifacts/cryptlink/assets/icon-kit/cryptlink-eye-512.png",
+      "sha256": "4824175052e2fda10a62e2d5c9d9c6d565f127911a55aeb283b8374fae2ad12d"
+    },
+    {
+      "path": "artifacts/cryptlink/assets/icon-kit/cryptlink-eye-64.png",
+      "sha256": "227daece0a9e66a5de09a879a2f0d2eff87a25a11e64268446109b152a60a9dd"
+    },
+    {
+      "path": "artifacts/cryptlink/assets/icon-kit/cryptlink-eye-transparent-1024.png",
+      "sha256": "1f69b2dcb0807f90bee2a4c53c1421fe16955f792b3f9b39ab472a536d24a472"
+    },
+    {
+      "path": "artifacts/cryptlink/assets/icon-kit/cryptlink-eye-transparent.svg",
+      "sha256": "14902e67f4c967b78642c26f1f0c148e5e937ad889587ef13ff2780d04a8fdb1"
+    },
+    {
+      "path": "artifacts/cryptlink/assets/icon-kit/cryptlink-eye.svg",
+      "sha256": "7aafdfac50563736a6f9f0483b3f43cd48e931c235c8885e53c096109518c6bb"
+    },
+    {
+      "path": "artifacts/cryptlink/assets/icon-kit/expo-project-icon-1024.png",
+      "sha256": "1979f54d38d04e69b503de3421d0bd05654f8904b15f1ebbe0e443b491b1023a"
+    },
+    {
+      "path": "artifacts/cryptlink/assets/icon-kit/favicon.png",
+      "sha256": "6dee26100327edfc8a78c0f1b2d73a0619e1040b824113be856f4303204deee2"
+    },
+    {
+      "path": "artifacts/cryptlink/assets/icon-kit/ios-app-icon-1024.png",
+      "sha256": "1979f54d38d04e69b503de3421d0bd05654f8904b15f1ebbe0e443b491b1023a"
+    },
+    {
+      "path": "artifacts/cryptlink/assets/icon-kit/monochrome-icon.png",
+      "sha256": "b4db724053b9dc0aa3171d6b7d9b6c3fd552f69331890999c72e3e7be237b441"
+    },
+    {
+      "path": "artifacts/cryptlink/assets/images/adaptive-icon.png",
+      "sha256": "a0c77d0eb79544920195ddb0d54d9bb1fc1c78cc575be9515c7fc0e5bfa9ee90"
+    },
+    {
+      "path": "artifacts/cryptlink/assets/images/cryptlink-eye.svg",
+      "sha256": "7aafdfac50563736a6f9f0483b3f43cd48e931c235c8885e53c096109518c6bb"
+    },
+    {
+      "path": "artifacts/cryptlink/assets/images/cryptlink-icon.png",
+      "sha256": "1979f54d38d04e69b503de3421d0bd05654f8904b15f1ebbe0e443b491b1023a"
+    },
+    {
+      "path": "artifacts/cryptlink/assets/images/favicon.png",
+      "sha256": "1979f54d38d04e69b503de3421d0bd05654f8904b15f1ebbe0e443b491b1023a"
+    },
+    {
+      "path": "artifacts/cryptlink/assets/images/icon.png",
+      "sha256": "1979f54d38d04e69b503de3421d0bd05654f8904b15f1ebbe0e443b491b1023a"
+    },
+    {
+      "path": "artifacts/cryptlink/assets/images/monochrome-icon.png",
+      "sha256": "b4db724053b9dc0aa3171d6b7d9b6c3fd552f69331890999c72e3e7be237b441"
+    },
+    {
+      "path": "artifacts/cryptlink/assets/images/splash-icon.png",
+      "sha256": "1979f54d38d04e69b503de3421d0bd05654f8904b15f1ebbe0e443b491b1023a"
+    },
+    {
+      "path": "artifacts/cryptlink/components/AudioTransfer.tsx",
+      "sha256": "da7b84539e141c476170a06c63b82bdafaf4ade1daa0415911b4dda07c580b09"
+    },
+    {
+      "path": "artifacts/cryptlink/components/AutomaticPushSetup.tsx",
+      "sha256": "63c33b7900efb0873867ddfe9f9fac2bee9a56ee9ed5aa29dae2198e16f77b19"
+    },
+    {
+      "path": "artifacts/cryptlink/components/BackgroundTransportSettings.tsx",
+      "sha256": "30d1a4d21aa33b7751c9df5bf3a20c50b2a840e39c1442b7425cfd9834e74c58"
+    },
+    {
+      "path": "artifacts/cryptlink/components/BrowserLabReader.tsx",
+      "sha256": "78f50445e42167ca0ebe6c653b2e67d479f49b46c5a783d263df8049e95c3138"
+    },
+    {
+      "path": "artifacts/cryptlink/components/BrowserVoicePlayback.tsx",
+      "sha256": "a5f35f3c3fd080b02070555b2f19340b0bb21b0aa6798b4136100a30829455ab"
+    },
+    {
+      "path": "artifacts/cryptlink/components/CallSDKTestSettings.tsx",
+      "sha256": "aac8cafec2adf2f967d7e9daa369f4c1adfd6be3294ddd1119e1bf85c0656c8c"
+    },
+    {
+      "path": "artifacts/cryptlink/components/ConnectionPin.tsx",
+      "sha256": "8ed084c764e62d28aecd9b4dec30a37a17f2f79f523633215fdc379a6ad51fe5"
+    },
+    {
+      "path": "artifacts/cryptlink/components/ConversationDock.tsx",
+      "sha256": "8807f570c37af19890a1200849cb2c7fd6a62e9e77d4105bbab999d4a04a1455"
+    },
+    {
+      "path": "artifacts/cryptlink/components/ErrorBoundary.tsx",
+      "sha256": "4e6d457cbb4b8c25922e431e08f3a60c036bada40482999ccd897d510334c846"
+    },
+    {
+      "path": "artifacts/cryptlink/components/ErrorFallback.tsx",
+      "sha256": "dad5051319c39e312d1556544d4b64a38fabd8703b46bb6fea7e1c111ddd16ac"
+    },
+    {
+      "path": "artifacts/cryptlink/components/FileExportAction.tsx",
+      "sha256": "dcb20900854373f34e9e4d26c4de77cb764787b66e89da7a5ed7777194ea1585"
+    },
+    {
+      "path": "artifacts/cryptlink/components/ImageMagnifier.tsx",
+      "sha256": "ce9339656a82805729ffc7af1c7f6fd0d821a748eff16b3fd919ec8464ae6930"
+    },
+    {
+      "path": "artifacts/cryptlink/components/InstalledBuildInfo.tsx",
+      "sha256": "977fedff94edafd491e53c27bfc94dd188533f69eb5f24ac6500e2e5a9b6707c"
+    },
+    {
+      "path": "artifacts/cryptlink/components/KeyboardAwareScrollViewCompat.tsx",
+      "sha256": "5f55681a8a1f4293cf3c5da92a42cbdf22eceec50d71437b78e43ffdfa6bbb88"
+    },
+    {
+      "path": "artifacts/cryptlink/components/LabReader.tsx",
+      "sha256": "2b5017246e19bebdb7b8f5b0aa8e95680db25884b42fb96b65c1a730bd123486"
+    },
+    {
+      "path": "artifacts/cryptlink/components/LanguageDropdown.tsx",
+      "sha256": "8465d985367785d5881af4ab7e7f089a9ae431916d632d6422ccaa085ab5daae"
+    },
+    {
+      "path": "artifacts/cryptlink/components/LiveCallHost.tsx",
+      "sha256": "6dfc99d65605b2fd0924e2ae052cc5f684479e9e29e78c004038d3ebe22b2822"
+    },
+    {
+      "path": "artifacts/cryptlink/components/LiveCallSettings.tsx",
+      "sha256": "cb5a04f253eaa5dde82b2c02e35e172ef77141f7f00e561a67c711b4428e5ec0"
+    },
+    {
+      "path": "artifacts/cryptlink/components/LocalizedTextInput.tsx",
+      "sha256": "eef2b9eeeaa0bba0146a15d8ad8b78d439e9da37f649282e5acbaefe2e707905"
+    },
+    {
+      "path": "artifacts/cryptlink/components/LocationAttachment.tsx",
+      "sha256": "271c26f81debd84ca7d1420cc8d5b18f25f42f0fa90ce9f9a2a385d18e7d5a1d"
+    },
+    {
+      "path": "artifacts/cryptlink/components/LockScreen.tsx",
+      "sha256": "41a3a66adb8602931a79f80cd954869b24f5eca6f305d66a04cd86288f417029"
+    },
+    {
+      "path": "artifacts/cryptlink/components/MessageOptionsModal.tsx",
+      "sha256": "61083348232f6b62853e0e71e777187107d14ecd9ff0d754ebdac84778152815"
+    },
+    {
+      "path": "artifacts/cryptlink/components/MessageProtectionBadges.tsx",
+      "sha256": "cf89c70222dd036847d83b355ec17560d10aacf359d1b0f098c66b0682a63072"
+    },
+    {
+      "path": "artifacts/cryptlink/components/MessageTransferActions.tsx",
+      "sha256": "35ef3dd3ea70e6d0a9b9fafedde7a8726c0509427d079becbf131383491047b1"
+    },
+    {
+      "path": "artifacts/cryptlink/components/MovedNotice.tsx",
+      "sha256": "2ee5c291838b169e95c13ecc55eb1151bd8a2afb182210467bde48d028c8ca10"
+    },
+    {
+      "path": "artifacts/cryptlink/components/NearbyPairingWizard.tsx",
+      "sha256": "a6cda7c6d4fbb9c12fad4a14d749fbf50ab14b2b542497eb79decfa2c5ef8bf4"
+    },
+    {
+      "path": "artifacts/cryptlink/components/NearbyTransfer.tsx",
+      "sha256": "1db31534e3acea51ef6f8f8ca475794a4a5eb02b9d1eab2056f0b2cbc0fbfeb3"
+    },
+    {
+      "path": "artifacts/cryptlink/components/OpenLocation.tsx",
+      "sha256": "d6ff93fd3c01490638b44bf65032133bfafae46c50de1a541d0db9a10f3f069d"
+    },
+    {
+      "path": "artifacts/cryptlink/components/PanicPinSettings.tsx",
+      "sha256": "b774bcd997387fe79b9a022908d785326d520995b02ec39b19ea969cdf9d5152"
+    },
+    {
+      "path": "artifacts/cryptlink/components/ProtectedMessage.tsx",
+      "sha256": "91bf87341e64826e1ab51238396966d49c852955d4efa9b18ce441f5d7732db5"
+    },
+    {
+      "path": "artifacts/cryptlink/components/PushTransportPanel.tsx",
+      "sha256": "a203cbd62da5563bc2122779c5ef2f0c683c5bc88a0cc6141e2c94d141593bf9"
+    },
+    {
+      "path": "artifacts/cryptlink/components/QrDetectionOverlay.tsx",
+      "sha256": "dd892630aa1dc3206e63321e2549ce2e3b88aa2f75e3dfc25c57542d36fc2439"
+    },
+    {
+      "path": "artifacts/cryptlink/components/RatchetScreen.tsx",
+      "sha256": "0b9f4b372c531600b2d666bfb61d2d79fa91d8fe0fc4b13dea2aa399edeb8a60"
+    },
+    {
+      "path": "artifacts/cryptlink/components/ScreenCaptureGate.tsx",
+      "sha256": "52982a89e38cbc697effa0d39279c2c5c667446bfa0f6479e9c2013e943b70e5"
+    },
+    {
+      "path": "artifacts/cryptlink/components/SecuritySettings.tsx",
+      "sha256": "c6bc10a7c4706f32663a433a75fbda52338bfd20d9d4754cbee73385457b4d08"
+    },
+    {
+      "path": "artifacts/cryptlink/components/TappableMessageCard.tsx",
+      "sha256": "64342617d425a4ae8b73cd151d4b5f9e0726c8f628ba70ef3f23a4c28409c6c8"
+    },
+    {
+      "path": "artifacts/cryptlink/components/TransferSettings.tsx",
+      "sha256": "a0efd04e1ff4ce86377213b1506eeb07f4e9a5b15859001694759ccca1d38f2b"
+    },
+    {
+      "path": "artifacts/cryptlink/components/TransportInboxBridge.tsx",
+      "sha256": "c11027030b5df02273736b2c30a8523e8d2c1798f8c0a537b40628da90718773"
+    },
+    {
+      "path": "artifacts/cryptlink/components/VoiceRecordingModal.tsx",
+      "sha256": "24989544c62ca87e10b35d6a3a73cfb5a1c76bee960115da728a888e8c05a280"
+    },
+    {
+      "path": "artifacts/cryptlink/components/browser-voice-waveform.ts",
+      "sha256": "5edb9841cdab6bd1114cf055900fe0f9eaa26aad99d076add12c861879c550c1"
+    },
+    {
+      "path": "artifacts/cryptlink/components/pairing/kit.tsx",
+      "sha256": "661ad49bf66a0f16b4d027653e6f9b2856841b27ea67b4166911cc8d3fb71ed0"
+    },
+    {
+      "path": "artifacts/cryptlink/components/qualification/MultipartQrLab.tsx",
+      "sha256": "ce02df836c14d695c69b3bdba9a2b4f157adfd29c0ce7a0a83f921c6ce3eb58a"
+    },
+    {
+      "path": "artifacts/cryptlink/components/ui.tsx",
+      "sha256": "bece495a6d111160c9577378e72947c1133b1d60c7a96b12a0dbb963f1d2d93a"
+    },
+    {
+      "path": "artifacts/cryptlink/constants/colors.ts",
+      "sha256": "a8ab0f09a03f459bdac5c23bc086d50b39388b0ee47f33247c994ea12337fa76"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/call-qualification/LIVE-CALL-BUILD.md",
+      "sha256": "e6dd28cefdcd6ba264fc9a2bf61c6bb078e06b95fbfa4b3047f41b3441e7951c"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/call-qualification/MAC_BUILD.md",
+      "sha256": "e9f3db664a65ee87b85ab7e37c9488aff7ca81255b31bce3eb33d81914ee6d7f"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/call-qualification/README.md",
+      "sha256": "d98328df7b2597c8971281831fc561d6ef5ed62bb12f90faf248d1de080e2671"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/call-qualification/SDKProbe.mm",
+      "sha256": "a788265acc48d266cd3a65fe2049a358872aa2bd8876e8c2d50ba21aac73d093"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/call-qualification/build_sdk.py",
+      "sha256": "493ed62f9e2f25be5c72e923fc90d40fceb9977c0c78a5797ceb811adf49ccee"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/call-qualification/candidate-lock.json",
+      "sha256": "815506eb1df42881f8b43002044e1dd59c1a52259a3a48dc4ceef29f29576d79"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/call-qualification/import_candidate.py",
+      "sha256": "109485219c736b25d18d4ed4b412711c48e17381429ec53f8369b0e31a168667"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/call-qualification/media_frame_tests.inc",
+      "sha256": "44fc70f127bee6db4f5949d131923e03d1fdcd43de89a6a1799d4766d01bba04"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/call-qualification/patches/preserve-discard-policy.diff",
+      "sha256": "7475f6e03f480821ed6d242efea3a3c646bd1a5362f955919b10d086a01ad276"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/call-qualification/qualification_tests.inc",
+      "sha256": "9d837381599bfbcf430dc69f7f2c030a1eae4018c510e579cddb787142e6e34d"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/call-qualification/run_media_tests.py",
+      "sha256": "055d9e14ea8fe041bd8846cca0e98db59048bae6ed049869d3c1e77139f88e4e"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/call-qualification/source-lock.json",
+      "sha256": "84457d6b7f8f19ac4988f1e37a19d17d83ad2dd9cb70090dd6d9c4a3eb129b78"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/call-qualification/test_candidate_wiring.py",
+      "sha256": "7e034cb8dd5dc1ac23a94191d495237672dd41e34b9ab3d52ffd7e1478291e4c"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/call-qualification/test_import_candidate.py",
+      "sha256": "9212bfbed093136268baa62da4fde5a6d25714f16cc3224479d83fa90ba82dc8"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/call-qualification/test_media_runner.py",
+      "sha256": "da88d113ca53d2b64332b8577a0af73ece6a6bb47b131e9bbb3dbe3b315400f0"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/call-qualification/test_runner.py",
+      "sha256": "93242f3e864812d60049c73da7f575c47c3970b98ed2c84ec466ad4f3e394e24"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/olm-qualification/BROWSER-LAB.md",
+      "sha256": "ecc58ffb82c8e3cff5fde0d1eb61eed38eb80a1e0515eab51f62c5e53cf500f6"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/olm-qualification/Cargo.lock",
+      "sha256": "23ac0ca6ca8c7b378be2f0a8e5dbb32269dcfaf891cd2d1d8825816c1445e3d4"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/olm-qualification/Cargo.toml",
+      "sha256": "ddd2d5c0acc326cf95174cebbeea03d0d1e53f7dfc9ba3fadb959857785f9247"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/olm-qualification/EXPERIMENTAL-MESSAGING.md",
+      "sha256": "029d82adff150692956a91f75041830e92d1e9f1629211f4216c1220bc29196c"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/olm-qualification/ISOLATED-LAB.md",
+      "sha256": "0ca8ab4958d61d19ab68d59b7ac312f0e99556f0dea8cc0b4814731a439c7107"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/olm-qualification/PIN-STORAGE.md",
+      "sha256": "c216702b95f632356fd7230f2ea08dd6d01e0d9d51efdc9a8bc1491ea189e780"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/olm-qualification/README.md",
+      "sha256": "5561a94aede0d6cf1896bedae8baeda31d8f0a0f02f4d317fdeb31bd57f5b813"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/olm-qualification/REVIEW-GATE.md",
+      "sha256": "43842bae17d0344c0a79e90af4b30561250459db8a09a2ac5d563ecc86e360af"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/olm-qualification/apple/NativeVaultOwner.swift",
+      "sha256": "e4b2b809447b85b87478e633f651bd36505afe02c24e63cdb6c953da6e72e65d"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/olm-qualification/examples/lab-interop.rs",
+      "sha256": "de382b4580b34ba78dcfa11421a13531aeba859ad496cb5f43f35baf503ada88"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/olm-qualification/examples/pq-interop.rs",
+      "sha256": "46534807957a08bbb7518ba18f9bd1d7e74f96b47e546f385379fbcc45816b45"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/olm-qualification/src/archive_crypto.rs",
+      "sha256": "a5c8b4c0a0e692b703e0352b04a5fb1a8b3b8596372e4c809d777e589ff13603"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/olm-qualification/src/bridge.rs",
+      "sha256": "5c42f00f71744bbc312a1256c2a8bda28a01e731fe75256f28a34aabe8a67696"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/olm-qualification/src/lab.rs",
+      "sha256": "a013e9d6e41fa7abb7a95b99f2d8ec65d6e4e85ab11893f1626fd715e4ab3bb6"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/olm-qualification/src/lab_schema.rs",
+      "sha256": "d10ecc51f117042307a8c36cf14f0d1dd26d25d6dd498615990bdde8c915bb7c"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/olm-qualification/src/lab_tests.rs",
+      "sha256": "48969c669f0bdcb830da628c7b24763f93a2555f235ef051e88951c64b14336c"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/olm-qualification/src/lib.rs",
+      "sha256": "2dd676f35b6e78afb65503efb5fd165f4f97efb6f49484e114a094928bd26955"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/olm-qualification/src/pin_wrap.rs",
+      "sha256": "3d137b87df42235941aca9a16672a247db7d2aa1e55c2f4dcce1a211fa0d3557"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/olm-qualification/src/pq.rs",
+      "sha256": "29e57c03897a0397ab308287e1dfe20b292c026c25beb8bbd5c350f4d0ca797b"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/olm-qualification/src/pq_inspection_tests.rs",
+      "sha256": "088bbcdd83d8310b5bc3d134beb8d34b3a5fcfd3763ab7f94f497ec37ad141ea"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/olm-qualification/src/pq_padding_tests.rs",
+      "sha256": "c79658574de202e736992686ab35eb5be9b1ddcf0283f566315b11bf391deeb7"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/olm-qualification/src/pq_review_tests.rs",
+      "sha256": "8f09c6ba58a7e93cf31b089bea4faed94758820c3a195dc554c069262c4764f7"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/olm-qualification/src/pq_storage.rs",
+      "sha256": "91763d17bcbfee5b67ccaa6985c167336ca51875fbbcee097a633df72f531473"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/olm-qualification/src/pq_tests.rs",
+      "sha256": "19de394a1c7035ec3e05a6f6dd39ef20ee1e29b97af71e5ac88bec9a0875e161"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/olm-qualification/src/pq_transport_tests.rs",
+      "sha256": "3be9485a0d7383a54cfc4ef8883157b7f2c97073fb9c0c32851f452e7d0299e2"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/olm-qualification/src/transport_control.rs",
+      "sha256": "06eaaa9d56875eb75da3a20f1760f65004b54417d55461646b17aea4de40d377"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/olm-qualification/src/vault.rs",
+      "sha256": "a8f2ff653c5fddb38eb3300a6efba029366dcef3ec33809a20cf5fb672a385d2"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/olm-qualification/src/vault_tests.rs",
+      "sha256": "6134592725c61531ab90d5b6c3264cb64784a149983d87380f88a5f84d55a64d"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/olm-qualification/src/web_lab.rs",
+      "sha256": "edf5da22c49826c94225a94df7423a1b3dff8d7a9dc8fef0efc405b9ea86e2f0"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/olm-qualification/tools/build-replit-ios.sh",
+      "sha256": "3c150dec4251ec0763c572722a8e1cc9b0ab5debd73579bfa67aae021755232a"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/olm-qualification/tools/build-web-lab.sh",
+      "sha256": "6043f27e0bc49b5979ee314cc9ac4cbe08af378389cd03060cc665aa6a32dd3f"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/olm-qualification/tools/generate-bindings.rs",
+      "sha256": "7c93a4bef6cad8e24a4a940947299c63143555ec6d11cbf2f49c3a63fcfafcce"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/olm-qualification/tools/package-replit-ios.py",
+      "sha256": "117a52ced5c8650363d3b94423de9d21c9cbc746ffbd3e340a6e040859d2c2ae"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/olm-qualification/tools/review-pq-release.py",
+      "sha256": "16def7373c4f86ea4519cc395c0124780a5b02f06031d2df09937307feced4e4"
+    },
+    {
+      "path": "artifacts/cryptlink/crypto/olm-qualification/tools/test-native-boundary.py",
+      "sha256": "83c6571aee3ee3df8e301783923b17d73a815d5be4870f4a61a945b146a64f8d"
+    },
+    {
+      "path": "artifacts/cryptlink/docs/ATTACHMENT-DEVICE-ACCEPTANCE.md",
+      "sha256": "394fb0d6d1173760b5ae4d85773a90d98c3da6b2aae51105bde606913cc9706c"
+    },
+    {
+      "path": "artifacts/cryptlink/docs/AUDIO_TRANSPORT.md",
+      "sha256": "74354ec97482bad411f3c07a593e0d7cb5f42b30a7b75fc7c4b550714e50b6bc"
+    },
+    {
+      "path": "artifacts/cryptlink/docs/LIVE_CALL_QUALIFICATION.md",
+      "sha256": "a8aa22542857dd924863cc094b04a310b8456830ca8ee2fba8ebb7a6a9f2f0f4"
+    },
+    {
+      "path": "artifacts/cryptlink/docs/LOCAL-STORAGE-AES256.md",
+      "sha256": "e501ade5d08c61a345636388101fe8aeff64c53db1a72ea39f7a8f31712fb5c1"
+    },
+    {
+      "path": "artifacts/cryptlink/docs/MESSAGE-PROTECTION-INSPECTION.md",
+      "sha256": "0005fa8c4485df400e8566ae5ee57925d551111f926e568ddc92c030e65f5bc1"
+    },
+    {
+      "path": "artifacts/cryptlink/docs/PAIRING-AWAKE-VERIFICATION.md",
+      "sha256": "9a741c98852c39047bf7e9d7fbca42e53d94e0dc70183dd8de7e1181985609b5"
+    },
+    {
+      "path": "artifacts/cryptlink/docs/PUSH_BACKGROUND_ACCEPTANCE.md",
+      "sha256": "e2886d79d0a8dfff972be0c177c974572245806016cbc7cac3c308b754f5ae5a"
+    },
+    {
+      "path": "artifacts/cryptlink/docs/PUSH_TRANSPORT_STATUS.md",
+      "sha256": "ede17607d4cdcec65ad4c4e07ef4ba8bd77f47793c014059f29254c2355b99d2"
+    },
+    {
+      "path": "artifacts/cryptlink/docs/STRICT_READ.md",
+      "sha256": "6fa10d647b73f2d1ac26908d4da3f0952baae9d5a94554c7c2d295b3c537c955"
+    },
+    {
+      "path": "artifacts/cryptlink/docs/TRANSPORT_DEPENDENCIES.md",
+      "sha256": "d09eb91d94d52688540ba9799f752bdbf567404f12c9234249eb1d0e6d383a89"
+    },
+    {
+      "path": "artifacts/cryptlink/docs/TRANSPORT_NETWORK_HANDOVER.md",
+      "sha256": "59d4df07ebc9e894997ddc041c9de4faf66488ad19d61e3d30fdd88fa7b1251a"
+    },
+    {
+      "path": "artifacts/cryptlink/files/cryptlink-eye-icons.zip",
+      "sha256": "79fd47ea42253e82768922ca95d57d758460490d488bc30038c7628ba3621e9d"
+    },
+    {
+      "path": "artifacts/cryptlink/hooks/useAutomaticMessageImport.ts",
+      "sha256": "556014871b48af517271840b2beeafbddfa911712be412bc3ff09abe08631c51"
+    },
+    {
+      "path": "artifacts/cryptlink/hooks/useColors.ts",
+      "sha256": "97903ab1026b192b71c9088183d395f97f471f60a3d89d8e2c9894f37f4bcafb"
+    },
+    {
+      "path": "artifacts/cryptlink/hooks/useMessageProtection.ts",
+      "sha256": "6267e154f047cd6ca8caf069f49735b44625be8e6ecd0f9fecad89c6765601d6"
+    },
+    {
+      "path": "artifacts/cryptlink/hooks/usePairingAwake.ts",
+      "sha256": "1733ea5f25d34b74544a2e0319e2a3596fa236c740263fb821a7e1e35548f880"
+    },
+    {
+      "path": "artifacts/cryptlink/hooks/useQrDetection.ts",
+      "sha256": "f684a581339bceb09d1e39b87cbf3c5b615e59d1e246b8332cb3f73a8798283f"
+    },
+    {
+      "path": "artifacts/cryptlink/hooks/useReaderVisibility.ts",
+      "sha256": "91c6ec148a16a09a1d5ed6af51214f4243605ecf7bb82e13a34c4b5443b16116"
+    },
+    {
+      "path": "artifacts/cryptlink/hooks/useScreenCaptureProtection.ts",
+      "sha256": "bfad653173ea736fc1620fe7da42ec7166240da9e85a2ce06f46f25180d6739c"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/app-lock.ts",
+      "sha256": "d26e68ec9789c8b08dd91a00919aac87535c74263e791740446fe7963623c514"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/app-privacy.ts",
+      "sha256": "eb4825ec11ea5de1ccb2712393b0c1c1098977f5d44ea15076c5efc06fcdcd63"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/attachment-display.ts",
+      "sha256": "379b3ea6f36ce2e6af4f1b8d3eac676ba04aac0ab97640ac5b6323b15ac79996"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/audio/browser.ts",
+      "sha256": "a64bfe90fb58e41bec55be50976dc5414818f38196bb6d3bd733baf94008f67b"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/audio/device.ts",
+      "sha256": "587d3fabfb661c68e086ffdabc31dee7c03c68398d19073b805931c8646a17cc"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/audio/diagnostics.ts",
+      "sha256": "513f79111cc99c2a1a2f251dcb1cccca7a6575e1212e194b5ff6f7476f731d16"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/audio/framing.ts",
+      "sha256": "ce211ff750e33f58a8bb2fd0f4a2be5667d268e581be9867134747b4c86f9304"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/audio/profiles.ts",
+      "sha256": "9b3b7f37ff09005a839bed0af944651271816767b62823a9631459ea58b52cc1"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/browser-ratchet.ts",
+      "sha256": "ce8a0419f4ee03e31a34df4927f0db4797c549cbe5a59e1ced000e7c2c7a7418"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/call-sdk-test.ts",
+      "sha256": "f00f365af8ef55fda997107de418b7ebc4712f5753c94b7ae30a3d831a1c31a9"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/capture-protection.ts",
+      "sha256": "55335d194a0a5a98f1f467b50b25401d432b9d13aca835de7836864d38959a45"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/contact-initials.ts",
+      "sha256": "abb06f0fb923fd359d22691f44c209243188a8cd4e1d79f67985df842c38ab99"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/device-storage.ts",
+      "sha256": "bb47441f8aa83fc24d1fa483d49fc5befb48fd6bc6a8e280088b515fba609cf3"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/file-attachments/crypto.ts",
+      "sha256": "98b56a845e012304c59c29418d44b0ad3bb62d5db104bf2d337628a1c73adefc"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/file-attachments/message.ts",
+      "sha256": "8b73d0a61f7e5d4bcf6b349695d88c0de4dee9c80b8cf2c4a05d22ddf120d855"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/file-attachments/picker.ts",
+      "sha256": "c08e317f6526984677d73a608664128260f4ad46e343fd977e36c5c5075ba7e2"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/guard.ts",
+      "sha256": "fd701596fcc90c90d8bdce30a2ddc12d8ab2e27bf7af45b025d465e314a31a60"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/history.ts",
+      "sha256": "558c083f81f91081f3df6af3eb0d64229bfef74e069b566f70d293bbbb5c4f6e"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/image-attachments/blocks.ts",
+      "sha256": "457a8ed69bf76466b9c5391596c74ab4a13408a3133cab11edb837271bce8dfa"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/image-attachments/crypto.ts",
+      "sha256": "f1895d01c413c4daeee209a8fc87d1dadf7be137907c4466ec5d51dfbbb58cc0"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/image-attachments/filename.ts",
+      "sha256": "bf05d04ddf0e09b421f34ce448f6f854af018048b1701e4f68d6651ce42f07aa"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/image-attachments/message.ts",
+      "sha256": "a8ef371532a25f958db29057404ccfc886d711ab56e858ab12f48b93a4b23bf6"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/image-attachments/packet.ts",
+      "sha256": "d6de103bf8fda7fd7cdfd3ea4f825323a00221761e68703140fb7ca8af04fd43"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/image-attachments/picker.ts",
+      "sha256": "24bb0b09b68488081c02518e9d04ed32a8de982e36ae6c18ee698832852e10e2"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/image-attachments/store.ts",
+      "sha256": "a0a88400507036c4ab3c0c08316b26571a48aaaf02eb79032cc3fbeb111754d5"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/installed-build.ts",
+      "sha256": "c01ab0bfc86859f04d7d393759de41b6cb840a5135cc7ea4ad9ea42c2f58e515"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/key-storage.ts",
+      "sha256": "e29eed2afb37c12982d8c0d1fb6c1d751b4dbeaea06ee35dce0328c1491e80b6"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/live-calls/bus.ts",
+      "sha256": "b3db60d8d88ad0729d7b3c08493e22984c8d8466d8433dfed315f6c756ddd16d"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/live-calls/controller.ts",
+      "sha256": "f9e1ac6cb764eeb1e4dab09bb28bac8ca325943e8d61cb8a4702beee94aa528d"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/live-calls/preferences.ts",
+      "sha256": "fae52499ab0231511ccf5dbaf5ddf3d60b299e9327ce3fd37229b054d782d087"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/live-calls/protocol.ts",
+      "sha256": "dc970f08fcf95d62d4fb43f2435fd54a1f5f7682cf2572882306e89923e9c470"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/live-calls/state.ts",
+      "sha256": "7dbfd800a18ed242353e7d49af7fb09d39a8f5e7f101795bc3439cca06546dd8"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/location-message.ts",
+      "sha256": "b9dac858b502c0274a18be662840272e6fbbcf1edc6c57e3294ca52d8fcb996b"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/media-viewing.ts",
+      "sha256": "f14bb181294c3268691ae3bbd1dffa6968d00d53996526182e0149c72d6bb8c3"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/message-options.ts",
+      "sha256": "8d3618572666b6d83dde04a2131aa69bf6f17e6650fb1eb965db4197fa63ca98"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/message-time.ts",
+      "sha256": "58e0b943533d1ac4547b71e1cbd40376239fa7b92189cf5dcc3c7608ddf5349a"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/nearby-pairing.ts",
+      "sha256": "e584a83310060e89563d1e3a040ba270161a1d9095666bec76e91ff5d5b0fc50"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/nearby.ts",
+      "sha256": "93f4ec1f9e9881f37cc1a62e804ad4b265b35bfec7b06114ee4a603e08d558a0"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/pairing-frames.ts",
+      "sha256": "527e9bec9c77bcb0924c9e8d7b9b6ed8cd2586c81f0944e6a36e8b64650200a9"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/panic-pin.ts",
+      "sha256": "80951764a646c2295115b165a53717002dc283f7bc467f9abba4c91d6690e114"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/pin-storage.ts",
+      "sha256": "71ccb4b512c572c7aa3e42b00ecc81d8e9dbffc8cf97daabd4294693ed390833"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/protected-secret.ts",
+      "sha256": "50aa2f4df66b29dba17aaa47f9377eb3b46939dc210309a978b28c137837d0b8"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/protocol.ts",
+      "sha256": "bf106c2b81490c12bc469364628a2f1e35e9da9c7a9a05835942662be65c08f7"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/qr-detection.ts",
+      "sha256": "2bb54bdb8c3d3e3c6d9cd3ccc3b5f6069283d10d29981532c516e7ef5165e94a"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/qr-pairing.ts",
+      "sha256": "57e14f3baef511ffa8f028cf57901bbfdedf2bb973004e57f809c25060ea49cc"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/ratchet-lab.ts",
+      "sha256": "362ee3bca88631cc155387b7d118e6972bf7a27253d3584fab6fc11fb445d36a"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/ratchet-packet.ts",
+      "sha256": "e31629a34c0bca0214839077f5932c58f803fef8c8ea467e88634c5d9baaeb67"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/ratchet-read-text.ts",
+      "sha256": "fb658e4647949174d8eca36ed1c48fa7e71165f22fd66ceab0d7693bbb30a18e"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/read-with-password.ts",
+      "sha256": "40fdf4042006d4bf73a693acddf980462debb70081a751835f253f5515c1f4e2"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/reading.ts",
+      "sha256": "9eaac095fc6312e8366cfb634c54bed7ea5380dae9066fe14fd9b38931e31ccb"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/transfer-preferences.ts",
+      "sha256": "c6985ba3cce7413fa961474ed4cab679f229810198ce8efd4ae8179b4bc95242"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/translations.ts",
+      "sha256": "72258c253ba40b4ebe858c7bd930ced114a61a4e74b2b62ff1479a3b77335702"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/transport/background.ts",
+      "sha256": "6689e77f2a02c9b262f87717ecbc4dcd4a1b09234a611625be56bbfacf2c664b"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/transport/background.web.ts",
+      "sha256": "1dedd4f9e93d25b73185d66b7745d51bd40a07607f72f5197d18ad7cf1ef1039"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/transport/client.ts",
+      "sha256": "dbcb0fc4dd541bd9d484e185ae675afc49447d411010f67e215e42b09d4f7b10"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/transport/credentials-types.ts",
+      "sha256": "a05f7450077c965fdcf88ddaf4076bcdf3f6f0e5660e0602f691193a71b7a9af"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/transport/credentials.ts",
+      "sha256": "10a6403e9db89b56d14201b73a57ee81a7d2a997e18606fb123fd42c288d81e5"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/transport/credentials.web.ts",
+      "sha256": "bcf8ca0aa83888b43d56f5bbb1751d65f4455cdc177e85c9789e62c8ae808b6b"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/transport/default-origin.ts",
+      "sha256": "b0e7954a89de51658e822f500271f7e7e3079428857f815185a700bcad58ebb6"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/transport/import-inbox.ts",
+      "sha256": "3faad31726e76a98bf995cfa393437d727340de90e299072d8836ed3d09b2f84"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/transport/inbox-events.ts",
+      "sha256": "23c1cdda60118169a44f65685ed2fa98d586fba4768023f2c164481c6b514d46"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/transport/inbox-web.ts",
+      "sha256": "33dbd8edf49b8711e0ac55790038da79ae44048d255f30d28e739146c012302d"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/transport/inbox.ts",
+      "sha256": "5a8e1b4a12d31cb3a40625e4482d6f1eb87e6f81fee3f6870f8b7ebf5db12e4b"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/transport/model.ts",
+      "sha256": "20de6dfb0c95a62e3c454161a54e340c6736f46fcc6beffaa9c98a919ca61f48"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/transport/packet.ts",
+      "sha256": "2e3407b16e0f54645318055aedd2daea1ed4dcd8e4dd59599620a9e444dd01bd"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/transport/peer-session.ts",
+      "sha256": "86e811c578a69748f124467aa5d564efeb393f66d0d6c34c00dc7a812866c4aa"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/transport/poll-routes.ts",
+      "sha256": "d7bb796bd721cf0a08ecb54fc3caab261b56a722b716830b57328e5cad9d579d"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/transport/routing-discovery.ts",
+      "sha256": "d53aa89ca7402540e31612f42fd7c2410972c12bde26c4153820ee3c41b564b0"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/transport/rtc.ts",
+      "sha256": "fec5ab9be1840d8655842cf31f689808cf765342a25f8ac930a99db75ac16019"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/transport/rtc.web.ts",
+      "sha256": "900fbbaadfa926a3e131e36dd20e7d2910fc42e0af85e54a96be1746b6869fdb"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/transport/secure-channel.ts",
+      "sha256": "5b43e2cccfde72ce78efeaed363b0f31f32358008540fbe21466bc12bad99da0"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/transport/service.ts",
+      "sha256": "5c162304eeed76ca1eb8674169cce1ba2259f2e94e4206ada3d38ad3765b9473"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/transport/setup-errors.ts",
+      "sha256": "1567d480a529e5cfe08828b33384c223f652cde0973cd168b105f4bd18a9d45c"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/transport/shared-lifetime.ts",
+      "sha256": "c1e4c82c0cb48df56c7e9ceaf5d5f821649b53162e849442d39c7154ac18fc52"
+    },
+    {
+      "path": "artifacts/cryptlink/lib/voice-messages/recording.ts",
+      "sha256": "b174b32f2150e7f3cf6f4dfa455217036a535f9356f85a70db7374b63d75ca8e"
+    },
+    {
+      "path": "artifacts/cryptlink/link-site/.well-known/apple-app-site-association",
+      "sha256": "f9a5caebad55eb01aab2d9128078c845f743d20aa94e512f86f080011c0f6ac7"
+    },
+    {
+      "path": "artifacts/cryptlink/link-site/.well-known/assetlinks.json",
+      "sha256": "2f819abef06ad8cf8d5152c868edff33d8c221c0db7b79631f6fa3cc28d0bbb9"
+    },
+    {
+      "path": "artifacts/cryptlink/link-site/index.html",
+      "sha256": "248fcd603c18f9b9d9edfab42aef6eaa1d0e6351d78dae1462b8cf20150517f7"
+    },
+    {
+      "path": "artifacts/cryptlink/link-site/m/index.html",
+      "sha256": "238484233d973f588e951d655db3f4fb2746f9488e298ce632125940130711c6"
+    },
+    {
+      "path": "artifacts/cryptlink/metro.config.js",
+      "sha256": "138ce1855a36436bdf94a90a6a50fa7e9fd9d04ea83771f156fa24db88bd67bf"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/cryptlink-guard/android/build.gradle",
+      "sha256": "7af474ef414f5c91471d7f6e38909bc08577900ea421f82080a860627cc2fd7f"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/cryptlink-guard/android/src/main/AndroidManifest.xml",
+      "sha256": "d41823b878535298cbedf8b2497b761f4079acf88cc9f0600447563770870093"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/cryptlink-guard/android/src/main/java/expo/modules/cryptlinkguard/CryptLinkGuardModule.kt",
+      "sha256": "456e07fa56b3df1d83966782dd36c955cc8e1dd4cae90c4d0e76d1bf455cfd13"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/cryptlink-guard/android/src/main/java/expo/modules/cryptlinkguard/CryptLinkGuardView.kt",
+      "sha256": "070993f6bdcc471ade51825992f3605e61957c23a75f1241e81245135b0c7871"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/cryptlink-guard/android/src/main/java/expo/modules/cryptlinkguard/GuardCrypto.kt",
+      "sha256": "24f4dfd59d341d95b65276d38aae8971c5815e150abf335ac68c4961ef0dade5"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/cryptlink-guard/android/src/main/java/expo/modules/cryptlinkguard/GuardSession.kt",
+      "sha256": "13c848199a738ebba6e2258ba701994ceebfc3eb8eae4289c68ca4c72a61cb2b"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/cryptlink-guard/expo-module.config.json",
+      "sha256": "b0581cbee255fb0618cea87602cb759d636ce88f27146b1d0d6cf5be643f5b94"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/cryptlink-guard/ios/CryptLinkGuard.podspec",
+      "sha256": "9b34ec8821d4a217c1befa230950d328660de0c1d839ee04b4c7cdcd00a12ff7"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/cryptlink-guard/ios/CryptLinkGuardModule.swift",
+      "sha256": "409bd4a686efdd9e6584f819f02af955177a464024de60d891adae5bc68243cb"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/cryptlink-guard/ios/CryptLinkGuardView.swift",
+      "sha256": "02a1f46c932da50a6146388ac89ad290b07babb75f538d533542ba5137ef3a76"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/cryptlink-guard/ios/CryptLinkPrivacyModule.swift",
+      "sha256": "d679fdcab4de96b1ce97b507c3b34a6b30bde1e8a42a9714a63d3ab3db6d6866"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/cryptlink-guard/ios/CryptLinkPrivacyView.swift",
+      "sha256": "a0d5a678c68189fb01aae3c1f1e46fa6548e75b01d33259748b753b1935db8ae"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/cryptlink-guard/ios/GuardCrypto.swift",
+      "sha256": "68b1641c850656d032bdbfded207d8138c4b7dffc5d2d9af79438ca324fdd2ca"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/cryptlink-guard/ios/PrivacyBrandCover.swift",
+      "sha256": "dd4ecf61fe29a6f843a98544e16476706e7cdf5edd8f77102dbae447efd44826"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/cryptlink-guard/ios/QyveilFileActions.swift",
+      "sha256": "6092ffd20ff8bb594a25f84ae8aaa9590cff0e4544f1e849999ce057b04e4397"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/cryptlink-guard/ios/QyveilImageZoom.swift",
+      "sha256": "b4d0e0c234ddaccf9ed2872d49954fa92a46cefdfd382c6d8994dd0fe398c663"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/cryptlink-guard/ios/QyveilPlaybackCoverage.swift",
+      "sha256": "7c1b716cc3f38f9e2ca538ef0062caaa3053e6d298dcba6913084faabd9efd9c"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/cryptlink-guard/ios/QyveilVoicePlayback.swift",
+      "sha256": "001783e3ab158ee2e72d902d4262a24877330e7d25e82d4de1cd9ccfc15b7efb"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/cryptlink-guard/ios/QyveilVoiceRecorder.swift",
+      "sha256": "f6d1bfb8d39ded45fd34ca029ac79cd5306cf10f4aaec196939ebcf41814a966"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/cryptlink-guard/ios/QyveilVoiceWaveform.swift",
+      "sha256": "c2af086e82ca4d432bd5d35940fa8de31833b77634b40951db36c08101bfa3da"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-call-candidate/expo-module.config.json",
+      "sha256": "7b203d8bfd21bc91be6cdc144602b51a6529512f7b8a105614b224a0b5860058"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-call-candidate/integration-build.json",
+      "sha256": "5ea5a22edbb7177dbf96dc76119ec435bd4b6d1b45e7fb051a94dbd67e7f3761"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-call-candidate/ios/LICENSE",
+      "sha256": "88a47a0453d2be90338a1531a342a7781a422f0af4f8590c779825a74488105c"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-call-candidate/ios/QyveilCallCandidate.podspec",
+      "sha256": "7d3b9b3b8f94daecba48a87dbc3a43732025596b59c726cc701a2fc76daf1f35"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-call-candidate/ios/QyveilCallCandidateModule.swift",
+      "sha256": "7c57398507f92e56d8521718ca92981ffbf1746fc482928db6ab5eacb58e8d44"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-call-candidate/ios/native/QyveilCallCandidateNative.h",
+      "sha256": "fe0bcbeb6b493b18529ef9c0fe8ae7ab900fdf6951e1f10ebfd1ab39915494cc"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-call-candidate/ios/native/QyveilCallCandidateNative.mm",
+      "sha256": "9418d816920e2737a5a230d02f26aa87980166d3980aa799394aad54b04bd47e"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-call-candidate/ios/native/QyveilLiveCallNative.h",
+      "sha256": "f76280d1bf45b9bf99811a0d514e51c0a3b1e7316352e84f1a8b2d79fba966f5"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-call-candidate/ios/native/QyveilLiveCallNative.mm",
+      "sha256": "c81b3a453e9f9b47e5b0d8a8b55775862d328af1463834212d208073b93ca1db"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-call-candidate/ios/native/module.modulemap",
+      "sha256": "5ba5a0977ecd922d51981f7b89e548becb341ac997d9feb34d94384de058d89d"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/expo-module.config.json",
+      "sha256": "e0dd2b435d8f1a5c94606f047c136647f7fca38337f029644325a827cec9ccd7"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/DeviceBindingSecret.swift",
+      "sha256": "daedc2e974e3d375eb6be311a3854ce206b65f72b24d98bde931ecdf702c6e31"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/IsolatedRatchetLab.swift",
+      "sha256": "8bed9fa2b1108ca62779f5c82871368166afc5f2fd9c79f64fd21e38a493bd83"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/LICENSE",
+      "sha256": "03dbb968849e5a6a24081fc720e111ef652dec497587cc022120f4a2b1a4072f"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/LegacyKeyErasure.swift",
+      "sha256": "49f4ec3dee47c16fb98b6000d3add2cba670ba2eff9190b5709136afc10f4d43"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/NativeVaultOwner.swift",
+      "sha256": "e4b2b809447b85b87478e633f651bd36505afe02c24e63cdb6c953da6e72e65d"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/PanicPIN.swift",
+      "sha256": "e27d62bd67ebbef73ba84c5fdf423dde79bbe4f9b98fe52848b96caf6d19a272"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/PinMessageStore.swift",
+      "sha256": "de5fc6f7c17c9d12bf8b4cd917b435937d91adc3bd2bc53adcbc270dfa2d3e4d"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/QyveilAudioModule.swift",
+      "sha256": "b5cb9bb6604d257019fdf8578cdb35eb80e7a5c686675fb3076ba1165c837806"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/QyveilBackgroundTransport.swift",
+      "sha256": "dfed7500964df1f0d4d355d076f7fb7444fe32f4a722d5f0108ad1f215279fee"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/QyveilImageWire.swift",
+      "sha256": "68160931bdc04e8b5c684e87e852430b1252d0b2727352774cdb42fcd1cf02db"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/QyveilNearbyModule.swift",
+      "sha256": "f7bd6fc304976e26a79d2db3cb478a0432b1bafc97c070e930a6191a9e1b54f3"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/QyveilOlm.xcframework/Info.plist",
+      "sha256": "6a3d6acf6e9b472b37edb92443034817e592d6c5378221c04f44381ceeaa1dea"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/QyveilOlm.xcframework/ios-arm64-simulator/Headers/module.modulemap",
+      "sha256": "c8e63a6657a8aa8d0b34ebb5bdb92b09582ceda4bed31dca8452770710cdd6cc"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/QyveilOlm.xcframework/ios-arm64-simulator/Headers/qyveil_olm_qualificationFFI.h",
+      "sha256": "a2f7ca34dc5bd402cee4b144668146703906e7e405e8a650c6a0a62566611d5f"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/QyveilOlm.xcframework/ios-arm64/Headers/module.modulemap",
+      "sha256": "c8e63a6657a8aa8d0b34ebb5bdb92b09582ceda4bed31dca8452770710cdd6cc"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/QyveilOlm.xcframework/ios-arm64/Headers/qyveil_olm_qualificationFFI.h",
+      "sha256": "a2f7ca34dc5bd402cee4b144668146703906e7e405e8a650c6a0a62566611d5f"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/QyveilRatchetProbe.podspec",
+      "sha256": "4e06d4ce12500533573eefbe6a408696d528ab93174d16ea911d2854f49acfed"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/QyveilRatchetProbeModule.swift",
+      "sha256": "d4866f9ecc101ffddc468112c3892fdc8d04933c6c0ea0a52627be30a21cbf74"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/QyveilTransportCredentialsModule.swift",
+      "sha256": "3066448cb8af5ac4d7a92bba19eabe831249bf2118fca8b24dc334b982e94cbe"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/QyveilTransportInboxModule.swift",
+      "sha256": "552db7fadd4f3936355f9674f3b79e85ea6ad7dd8c463fa082ede2fb7e78fdb2"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/Resources/de.lproj/Localizable.strings",
+      "sha256": "521a6fed3c8d5485d2215248b75b28a3b99a3aebbe1d75b6f1ee36b84624c114"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/Resources/en.lproj/Localizable.strings",
+      "sha256": "a72649533d24e13da5b25261d08e0727cd94b1a66386b2172f3e089829b669bc"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/TransportNetwork.swift",
+      "sha256": "06a61391952fc22cf828fcf68db0dbcf209f25b688a06e182c5929a4a35314d1"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/TransportPeer.swift",
+      "sha256": "9a81ca6a2458d8942b3ecfd5151dacf531b320dbf3ea98a48781d1b0ab3d9e60"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/TransportReceiveSelection.swift",
+      "sha256": "ac45daa47701de7e03900a1fa8faf3b065cef55214b9aca4f4f11ecf4df9430e"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/TransportWire.swift",
+      "sha256": "a75bd85c66c90988136569749ce19ddb879130fa5a62e32c3d6d004d6b44c073"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/audio/CYRINX-LICENSE.txt",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/audio/LICENSE",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/audio/NOTICE",
+      "sha256": "8112cf1a4f408787adfcc13689cd3fd0ab881f45508db2fc986670b75d7ff6bf"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/audio/cyrinx_bulk.c",
+      "sha256": "d48e5c60f74e55b44bb34ae5e63bb2cfa611441559c57fc0182a6aa9dd3a4c24"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/audio/cyrinx_fft.c",
+      "sha256": "0b3d4866b06048a0cc93c0ea994b2a7ea6675140da5a5adf8ebe1cf3413e29fb"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/audio/include/cyrinx/cyrinx_bulk.h",
+      "sha256": "d2eb876fd6e45be4841617d2f92c55d40982b9ac966cbf262c1299037b7c5fdc"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/audio/include/cyrinx/cyrinx_fft.h",
+      "sha256": "fbd788dbf5f354debce451e2cfceadcc1b54ab7ccac702b0f606aa19a2f16743"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/audio/kissfft/BSD-3-Clause.txt",
+      "sha256": "4d6bcab46f27d6d0c878e8305d4bdcfe040d52bf6656b9771f04c9fb9902c0ed"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/audio/kissfft/COPYING",
+      "sha256": "a2840585f8411be8e6826a31ef15ae65c950bd74a2437a73b013398a934ad0c6"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/audio/kissfft/_kiss_fft_guts.h",
+      "sha256": "8140ad59872effc33922c954f3a682a2dc5668532de8000a134e1a6c0e994595"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/audio/kissfft/kiss_fft.c",
+      "sha256": "84154815c4e734bdc986fae5f2301212b1ed4dd91e005bc88680218d4bc3bae3"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/audio/kissfft/kiss_fft.h",
+      "sha256": "6907d7d90187eab2cd1e264e11d986b322e419e1a543846d4529da0f23218d47"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/audio/kissfft/kiss_fft_log.h",
+      "sha256": "f954cb6890ec999f7fbc80cdd1c8c0194bbaeb0f1c27e11bd23450f53871cf8c"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/audio/kissfft/kiss_fftr.c",
+      "sha256": "df411538fa8870c090ab0d3232775fe97416ae6811b7c7df0e8ee01a7250276d"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/audio/kissfft/kiss_fftr.h",
+      "sha256": "a0f72c1bddc3126d7a51ad80e965b58f6af77e4419aa882a0b11951e783632a8"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/audio/module.modulemap",
+      "sha256": "ade587d7e3bf7d17e83d765e10c5d121930eaba639a0b5be4ac824fc21a3d614"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/audio/qyveil_audio.c",
+      "sha256": "222291c6aa2d1b0ceb2905b3a570822afac2ce04940c56d5df006d774ac2a233"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/audio/qyveil_audio.h",
+      "sha256": "a76af377c3578c74e3f379822ab796902a8652dbd5203ec257d9069f7ec9657e"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/build-evidence.json",
+      "sha256": "6e60e21d211b1ab347cf21fd150f6ebaad0071831e8b0d59191811a46adceaf3"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/include/module.modulemap",
+      "sha256": "c8e63a6657a8aa8d0b34ebb5bdb92b09582ceda4bed31dca8452770710cdd6cc"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/include/qyveil_olm_qualificationFFI.h",
+      "sha256": "a2f7ca34dc5bd402cee4b144668146703906e7e405e8a650c6a0a62566611d5f"
+    },
+    {
+      "path": "artifacts/cryptlink/modules/qyveil-ratchet-probe/ios/qyveil_olm_qualification.swift",
+      "sha256": "7cb283f7697161f1a4766060475e619110e701567c3123307c63f1f143c9483a"
+    },
+    {
+      "path": "artifacts/cryptlink/package.json",
+      "sha256": "62c75c364344ace52905436ab186dc68ce487c31f8aa9838a827efc7f5983d48"
+    },
+    {
+      "path": "artifacts/cryptlink/providers/AppLockProvider.tsx",
+      "sha256": "810b7e2c4be5dc62d66fa06bc107adbd8a1e52876cbd1e4ab1ae2a6865468c7d"
+    },
+    {
+      "path": "artifacts/cryptlink/providers/ConversationTabsProvider.tsx",
+      "sha256": "185e298c5c5570deae47ea2f9d43936cdd91ebfae7ec9becd314046f8d433fa1"
+    },
+    {
+      "path": "artifacts/cryptlink/providers/LanguageProvider.tsx",
+      "sha256": "0c1fa085ca6899b1ee2d03a3ed974cd5b000e6a057a545f6a96ac7750ff7024f"
+    },
+    {
+      "path": "artifacts/cryptlink/providers/VaultProvider.tsx",
+      "sha256": "9c883ef79f177148a7e7c171b056bf11e3bc4a66c8671f5bc8040a71567ea5aa"
+    },
+    {
+      "path": "artifacts/cryptlink/public/audio-codec/CYRINX-LICENSE.txt",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "path": "artifacts/cryptlink/public/audio-codec/KISS-FFT-LICENSE.txt",
+      "sha256": "4d6bcab46f27d6d0c878e8305d4bdcfe040d52bf6656b9771f04c9fb9902c0ed"
+    },
+    {
+      "path": "artifacts/cryptlink/public/audio-codec/NOTICE.txt",
+      "sha256": "8112cf1a4f408787adfcc13689cd3fd0ab881f45508db2fc986670b75d7ff6bf"
+    },
+    {
+      "path": "artifacts/cryptlink/public/audio-codec/capture.js",
+      "sha256": "8db0e737528ae9c090d62f30507e972ebcf9e4dda54ec0e9a1f87a12da55b22e"
+    },
+    {
+      "path": "artifacts/cryptlink/public/audio-codec/codec.mjs",
+      "sha256": "6ec5201b32d540f731afa89eea22c17c8c9dac5aaa8b8f1554cf7341f7e05565"
+    },
+    {
+      "path": "artifacts/cryptlink/public/audio-codec/worker.js",
+      "sha256": "ac2d4febf0a6528a67c58dc25f35bf090dc164795d51dc21da197b5998627c2a"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/app-lock-check.mjs",
+      "sha256": "f351730ac9167aef57bd1cb91a53cba245366dd9c2a298b3fdaefe64c40d7551"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/build-audio-codec.sh",
+      "sha256": "e6d066476446df56ca8d41bf12a74d11f536a97d8d29fcce9ca4c7daff3f96cb"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/build-web.js",
+      "sha256": "2027d216df2ad9c9a77a6ad02bda346c3221d79e80e099c34b5cddd000827ff4"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/build.js",
+      "sha256": "48e3f2ab1fa5df5fe3da44ff4a795fa710c33ff0d61ede7aab6b24f2ca70ae72"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/check-live-call-build.mjs",
+      "sha256": "8786d38ecfcd899a3d6c76f1afb5b0fd688e2d08edcfbd568b588a1e1887a5bc"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/configure-domain.mjs",
+      "sha256": "bccdb92a3174954335c758c680cd7170220513af3c2ce6d4d16073e5724833cb"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/export-icons.mjs",
+      "sha256": "1634ae9f783cface028303633dddb85c3f96c039da24c62ad4fac4b8adeae15d"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/history-check.mjs",
+      "sha256": "c9ab12e4b1baf5c0bca80f67dd916ae607c46352197300a41ef6ce10b3a57a7e"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/native/receive-selection/main.swift",
+      "sha256": "057977b8a6986a2bfc3566bc21411660b799abcee6d99cc649efc33f36f5b660"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/probe-olm-library.mjs",
+      "sha256": "5514f4cb8835c828dede434d2a5b73422e26f659139f6220075596c16c515e1e"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/protocol-check.mjs",
+      "sha256": "f313d0f5a94611a550c313293b2e3d75f72eabf8da540ef7209869c7f94b6f38"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/provider-check.mjs",
+      "sha256": "ce2a246f30fa2db860f3f40a8301e683fcf42ebb0b0c6b7ecc26c19a5f5603f6"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/qualify-call-media.mjs",
+      "sha256": "19075826ae6e80eb17ce9de1fe197b2ea77edd3cf71f42c47351c6ba199240d4"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/secret-cleanup-check.mjs",
+      "sha256": "e3677911f3fa4073d01decd0d66b7d4bbbfc11c9a571bf689d3245d66fba9fa1"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-app-privacy.mjs",
+      "sha256": "874d9563ea09cbe7849354da5765c2c7d2061d8f841e7455e923f9771e94e0dc"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-attachment-primitives.mjs",
+      "sha256": "bd8acb1a3c5a935998e48ffff4bcf50c6128ea284def8740f96d9a5c1cb9cde5"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-audio.mjs",
+      "sha256": "c0c767b1e259dd008e8cb436f21d5d61f8f9870357eef641460f998ad8ec87bb"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-audit-fixes.mjs",
+      "sha256": "d9c730e9b41c222aa7d104de771df48b937cab75769fcdddbc693bb4fab3a139"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-auto-message-import.mjs",
+      "sha256": "c787bf4f07f559a6c02245286ebed2169fb0f8eefabc09f5e4a079d5ff46f368"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-auto-push-send.mjs",
+      "sha256": "d57b37a23a5d0f5d1c1f3fe9c58c0f455ea54fa29940383938666a741fe8d37d"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-background-selection.sh",
+      "sha256": "1dcff05ceeb407dd38e0c0ab965aae95dfb55a0c6c07217ab1a0c5d5d24222ad"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-background-transport.mjs",
+      "sha256": "817580ea93ff0d310e47b8acdb24bbd2fa7c394d11efe0edb8d6ee498053ce6f"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-browser-commit.mjs",
+      "sha256": "60339d390390403eba684565c7bf8f9df94f8d7a69ca6e612eae4b0bdc48e2f4"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-browser-ratchet.mjs",
+      "sha256": "e6ceec76686ea4d037215274be4128622a2b593cae3f5b29995f0e21aa567d1f"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-browser-recovery.mjs",
+      "sha256": "c4d8e59b503cc22bcae8b478ffcaeae3b918738a4b5ab333c7543fa6bd3b6015"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-call-media-qualification.mjs",
+      "sha256": "7a6655a0942eea5ec7bb77485915c82320498564ed7dba2624e5686233c0ebb9"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-call-sdk-settings.mjs",
+      "sha256": "e2306ca8d16b1e7f68bac74558b81ab4ee70dc0a7e4240eb9a0e0a0b55db521e"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-contact-initials.mjs",
+      "sha256": "50577390431edbc2a3a37c306b23758165a8b51f5930610d7971fec48261d553"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-conversation-dock.mjs",
+      "sha256": "c58ef9b0aee3e92cac6470f09ce9fafa43d49c933bc626db7f59ab72ee312cc7"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-delivery-display.mjs",
+      "sha256": "767ceb02d1292618a63c384a751267d4fecc3526f45293a9b5029f56d6c2252a"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-device-binding.mjs",
+      "sha256": "ee308d99e40c8ac439f7ee06559de0e5f5f4d9a21811bc151fc1be5a42834577"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-image-filename.mjs",
+      "sha256": "72596a159146f951d7bb4e7c6d2e7b2af3870dd563ac1fddf76a54bfce846953"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-image-mls.mjs",
+      "sha256": "6158e5263d07398bbfc126d746c0cfd1cb530f5d069fc1ca77ef396a07b230ac"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-image-picker-menu.mjs",
+      "sha256": "f319b30994ecce17de38a6ab76b935350c9ee6b93f63880bb831b8477acaed76"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-image-zoom.mjs",
+      "sha256": "a245b0ee96f5dac9d44ec833d235c3b7567b87f658f376b740e709e762d15c0b"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-inspection-bridge.mjs",
+      "sha256": "54e21c0e0513b60a6fb7197abb443c71a6509410ef30247560bdd0987d9ff07d"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-installed-build.mjs",
+      "sha256": "534ddfb14eb2c98933ec3e83789dc440c06bf674170d99dc0d0bc99ed5923000"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-key-storage.mjs",
+      "sha256": "be3d214ce1418909d4bdc520a0754fcea1d98625c95c7b8d824839bb25d2f23f"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-language-dropdown.mjs",
+      "sha256": "0d8463f5c3f1c3ecbcfa45b9c781b0472d90045166cb7602c138203fae5585ea"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-live-calls.mjs",
+      "sha256": "2e38992946e03040d6caa413a520594e7e7d7cc8dab74b51aca0657dea4b021e"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-local-storage-aes.mjs",
+      "sha256": "2ec5b742778900b96a7baa4062accf57b27ac8ea62ec8c04c53125986cb5a9b6"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-lock-recovery.mjs",
+      "sha256": "ed68f5cd76ca9883761e1b30af400a1628bb29450a6f7565e279d9b8ecb0dc40"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-media-viewing.mjs",
+      "sha256": "b1de76b4279383684160278ad5c9933c9e747e7d7d53de2a68d45d43b77f6126"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-message-options.mjs",
+      "sha256": "9218c4b8e8545b0b4f74b27776ea40497c8efd658470b21ca36d81291ce6dce9"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-message-protection-inspection.mjs",
+      "sha256": "6922629a274af91795356c852c64a0f8809df59430fa82b4bc7dca5ff1798266"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-message-qr-ui.mjs",
+      "sha256": "40adfbe330f86bcc5796159007a387b591d949051fa578728e22712bd5bdd43c"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-message-retention.mjs",
+      "sha256": "813b7d494fe245274d35a61e9981801225b301938fbdd03ee7167058c802628a"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-message-tap-reader.mjs",
+      "sha256": "8bd199bf55bf4b20de0dade5488f25c5f9b6b0e4b4f9058c6d36229da30d8498"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-message-times.mjs",
+      "sha256": "43244a42020452ff90d466d13eca0c65699ee028265e34f2040fcd0a28a8be33"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-multipart-qr-ui.mjs",
+      "sha256": "fdb9b20bcb6345cee09f0bb9bae1e80cc3173c0762d4469bd0a187f373d2cb56"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-multipart-qr.mjs",
+      "sha256": "4770144484530539912453ced17dd61e387a1df30ae54e426aa301610867eb67"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-native-attachments.mjs",
+      "sha256": "033611c42970bfbbbc6b8d5b1b469f26cfbb97c2856174e4ee5be2b927d25cd1"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-native-audit-fixes.mjs",
+      "sha256": "a4546f54c40cefd887fac83fd5eb6a3360cce84bf786bc446ab2fb4b159bac89"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-native-export-action.mjs",
+      "sha256": "73ec7bb5c35aba9a15ca84510a1744dccc932e48e3d53bd2c351b5941d75c897"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-native-freshness.mjs",
+      "sha256": "5cf5752ce905728bef863626703dea069165a50101fb971cb8ac2c013ab2490b"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-native-module-import.mjs",
+      "sha256": "963206869f089f4777ea44e272f902cbddbad4ddfc4312973ccbcea35e8ab30f"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-nearby-pairing.mjs",
+      "sha256": "d4961be40302ccaf1f272f5aedd5573097c6ce6d061b18c51c1b61ee6975d892"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-nearby-wiring.mjs",
+      "sha256": "50d526f867398daad0f2d0e3a7ba7b2a182aaccff6c7861ac00f1c3205469716"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-onepager-demo.mjs",
+      "sha256": "e7dce7201953496faab519e2247c21cbd46c7cc921466d57d48199a0ef111eeb"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-pairing-awake.mjs",
+      "sha256": "a1032a4826c05e31c662a699849fed3b2e931486528450fc0b61951b65c5f680"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-panic-pin.mjs",
+      "sha256": "8aa050dddb5b372792a4af6ac0224603235d3c8d0ef9685aef749a2d9cf17623"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-pq-framing.mjs",
+      "sha256": "65011352e1724a4c923dad913ecbaf18b015a7c5a2025c1a245b0cf46314253c"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-privacy-guard.mjs",
+      "sha256": "f0ee601f2af1239070f551e48079ea1322f93d218e099f51a72bf1985cf176a4"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-protection-readers.mjs",
+      "sha256": "cdc5ef2653b579104d430791e7a85717531db89301c919228cba5069f6d07db4"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-qr-pairing.mjs",
+      "sha256": "cb383fdc62abeff5a03f23db0218b6588e173a1d92c68898107f5f2ccbe5ba2b"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-ratchet-lab.mjs",
+      "sha256": "36ed96919b47faf68fe878c45519ff635d7d14cb54ca0ef6f68e6b06716d5e99"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-ratchet-read-text.mjs",
+      "sha256": "1fd4ab22a626180d6a1a9d3357bdaeabc71c19fa6d58b33856fff35a99766cbd"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-reader-view-children.mjs",
+      "sha256": "4a55c142574cecc5410545f4dc9784bd9fbcf06813e29188e2cd8da5618a0de2"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-retention-attachments.mjs",
+      "sha256": "9eed3e1fa3d79b3e149d0c77ba3074acfe5933622e0d9743f109c976b30bbe94"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-screen-capture.mjs",
+      "sha256": "90b970d21fc1d9c542f04e45fe66c897dec65801976fd7ef02d2873d05d857a2"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-transfer-action-hiding.mjs",
+      "sha256": "addce48e74a533324835153a7907bc74e3e1bd35fd973e4b37249c7092af3d18"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-transport-client.mjs",
+      "sha256": "3b330faf74be8db3263946a9f82ca85a463aed5a0a3e3c9d317ce9a611d12bee"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-transport-expiry.mjs",
+      "sha256": "d13d247b73d75cacb08ea841a827cb5b02c5f7e03d69495b65046a8afcef7523"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-transport-inbox.mjs",
+      "sha256": "23b34dcf43667b4f2398600d13f32fed73672792439eec5f699e96da55158e73"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-transport-polling.mjs",
+      "sha256": "bb14724bc789cc4e00102cdc7bb756491f342b7e872f0132bd77fc6a7a8d301f"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-transport-reconnect-service.mjs",
+      "sha256": "c5dd0907152995d8ce1d16bbd910b78212501933d0c423a5b46feb4528e8289c"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-transport-reconnect.mjs",
+      "sha256": "c8e82fc12f87a82231f8bdc3c8f5cca25c15ef677463ab0cd9d97ee332201661"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-transport-storage.mjs",
+      "sha256": "07ae859dbba0911b322ab9f4a53da44746fe31047ff5d5c46713ce90ee184c07"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-trust-center.mjs",
+      "sha256": "d6a46a06ec1b53f39a8205089b8edafb728f579214662c152ad00617f98cffb3"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-voice-messages.mjs",
+      "sha256": "efe4a152a4217736e631dfab44de5b486fb6a104fded731823816698c48e8b12"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-voice-playback.mjs",
+      "sha256": "3aea13a920c80e2900b08e584cd8818d8d7d53db5e458f0433aa011c567abf64"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-web-ios-entrypoints.mjs",
+      "sha256": "8806e4851b55ae9b0bf1e63e7bc32b2035e96945479f2f56be5b8c41344de179"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-website-pages.mjs",
+      "sha256": "3580473e257d5a7d313e472353d39f5045148b0dc5d795e034dab0f01b25eac7"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/test-website-security.mjs",
+      "sha256": "552f2d877a2dc370d96bb19870e1ea2393f5e62ec50403e2f0e4f7ac8e9c1530"
+    },
+    {
+      "path": "artifacts/cryptlink/scripts/transport-browser-fixture.ts",
+      "sha256": "5d6567cdd30cd63a9fa7356ba2ca89ee733247b609083760fa72b423c401d116"
+    },
+    {
+      "path": "artifacts/cryptlink/server/serve.js",
+      "sha256": "3b321402144e9e4e316c9d37cf2f4330b86dfe34daac09ce948b09b9e61dfbae"
+    },
+    {
+      "path": "artifacts/cryptlink/server/templates/landing-page.html",
+      "sha256": "7b91421c9203884ac71581de6a9e20bbd6b08605c7e65473be77d92266466413"
+    },
+    {
+      "path": "artifacts/cryptlink/server/website-security.js",
+      "sha256": "ed91c4f8b1daf45324c6625693e9c40c20a364749f7170fd1a8186fbcebf6cf6"
+    },
+    {
+      "path": "artifacts/cryptlink/server/website.js",
+      "sha256": "1ccbb4019d8f552db1d57c18961d9f45e0fd42153561f05783b176e3107cd2c6"
+    },
+    {
+      "path": "artifacts/cryptlink/tsconfig.json",
+      "sha256": "7efeb03fc3742930b9786151dd3b06cf17bfc2be180253cf41176ea945608620"
+    },
+    {
+      "path": "lib/api-client-react/package.json",
+      "sha256": "ae70f97a12d1f7e7cbb291b5ffd1d6893f0d7a0ff7721a21e615d47bccfad789"
+    },
+    {
+      "path": "lib/api-client-react/src/custom-fetch.ts",
+      "sha256": "3a5605ea89571cca7ea9412a230a40954e3a3f1d94d7a566271480165bf5e03c"
+    },
+    {
+      "path": "lib/api-client-react/src/generated/api.schemas.ts",
+      "sha256": "bcdfdc81becbd1184b172a71bb201d365092c34714380931882cee7a030c0ec0"
+    },
+    {
+      "path": "lib/api-client-react/src/generated/api.ts",
+      "sha256": "2fff624eba9cd863ae393ef2ba9966d9056aa3760d08270e6613e49888f71d1b"
+    },
+    {
+      "path": "lib/api-client-react/src/index.ts",
+      "sha256": "7974b36e3973a8d0c403589bcf8d8aca7547c5c42c4b73924d05f49de18809e5"
+    },
+    {
+      "path": "lib/api-client-react/tsconfig.json",
+      "sha256": "a00fda842228e3478705abcf2c76d9641f5d6263cd5d2df0b613d5379088ad73"
+    },
+    {
+      "path": "lib/transport-protocol/package.json",
+      "sha256": "2bdc11b1ed5b4cb3cb81c09cfbcc36a3c2577b65ad716c8b641daced9323d776"
+    },
+    {
+      "path": "lib/transport-protocol/src/index.ts",
+      "sha256": "91824ff3c1130253dcc5e058a78367ebcc0742f02f282ecb241d9e0d06c12be9"
+    },
+    {
+      "path": "lib/transport-protocol/tsconfig.json",
+      "sha256": "bb52c0e8b13e658570a208d946cb874fdf2b8d990f7c228f96fb24254c9c5a95"
+    },
+    {
+      "path": "package.json",
+      "sha256": "0642da02dbaf556f3f429bd8204e4665fee82e9848633ef6f86f2f5573e5bfe5"
+    },
+    {
+      "path": "patches/README.md",
+      "sha256": "ccbc7e7aff6565e2cb1ac1a6d7da8b94ab1693db1560a0763a45dd95b93cbb80"
+    },
+    {
+      "path": "patches/braces@3.0.3.patch",
+      "sha256": "8a0b9f3f39320e83d2f6ce7a33463b50c61373c73c04116f87480c27a2b85866"
+    },
+    {
+      "path": "patches/expo-secure-store@57.0.4.patch",
+      "sha256": "0b7105985da5f300955b0aeeec1a30907d7c8b45cdbd5dc4c526c856b1a02f78"
+    },
+    {
+      "path": "patches/node-forge@1.4.0.patch",
+      "sha256": "2ede6541ef418bd83c008c04c8eab7ad51f49c8da4267bab6c74487b6cb10b10"
+    },
+    {
+      "path": "patches/query-string@7.1.3.patch",
+      "sha256": "fe47b885269a14c517ab79b9f7e5d0b46666cf13e5a80856685262c20aa00da5"
+    },
+    {
+      "path": "patches/rust/README.md",
+      "sha256": "60942eed8b7ea1bc4e22c3b1816dbd2f92dcba0c7042a3ea687dfdb870bd357d"
+    },
+    {
+      "path": "patches/rust/askama_derive-0.13.1/.cargo_vcs_info.json",
+      "sha256": "afe7ca0d7f5c57e052aaf72bf0a0797594a2e964264400116d0e682517bb2239"
+    },
+    {
+      "path": "patches/rust/askama_derive-0.13.1/.rustfmt.toml",
+      "sha256": "a3754a3582a6ab4247c2ace9f9686f8757f94691b01e86f340234c4c18073a1b"
+    },
+    {
+      "path": "patches/rust/askama_derive-0.13.1/Cargo.toml",
+      "sha256": "84b00ec2d5b4dc8ac4c7a323725951a16ec5c628758fa644ae29a76e839f3d8a"
+    },
+    {
+      "path": "patches/rust/askama_derive-0.13.1/Cargo.toml.orig",
+      "sha256": "cfc4de298486db29aa882ef66685cdb90f565d7646565d880a4da79dc89b4d88"
+    },
+    {
+      "path": "patches/rust/askama_derive-0.13.1/LICENSE-APACHE",
+      "sha256": "87cb0d734c723c083e51c825930ff42bce28596b52dee15567f6b28f19c195e3"
+    },
+    {
+      "path": "patches/rust/askama_derive-0.13.1/LICENSE-MIT",
+      "sha256": "df20e0180764bf5bd76f74d47bc9e8c0069a666401629c390003a1d5eba99c92"
+    },
+    {
+      "path": "patches/rust/askama_derive-0.13.1/README.md",
+      "sha256": "7ed9662073cd064bc6e5e57cd41658d318e9ae32285c5d6682a7c8ba83baef6c"
+    },
+    {
+      "path": "patches/rust/askama_derive-0.13.1/_typos.toml",
+      "sha256": "72588ef2385568368e7ec251c8451f75a16343d5a06b4c2b312beba2cdf5b308"
+    },
+    {
+      "path": "patches/rust/askama_derive-0.13.1/clippy.toml",
+      "sha256": "d141089a5edd91c83ae211257638df2ef1ca53f66b30faa98b22ea1447faeeff"
+    },
+    {
+      "path": "patches/rust/askama_derive-0.13.1/deny.toml",
+      "sha256": "b7637b42164b1bbba883c422187292cf08ad624691145b5124eaf10edf38c164"
+    },
+    {
+      "path": "patches/rust/askama_derive-0.13.1/empty_test_config.toml",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "patches/rust/askama_derive-0.13.1/src/config.rs",
+      "sha256": "56d724c4c21bd09c93ce8971226a5273eb86696eb1592e127149edcb43a2e4a1"
+    },
+    {
+      "path": "patches/rust/askama_derive-0.13.1/src/generator.rs",
+      "sha256": "b3f3326072e436cc0ba7e4130e4298d8f3e5d8840121396b153aab4a13b1d403"
+    },
+    {
+      "path": "patches/rust/askama_derive-0.13.1/src/generator/expr.rs",
+      "sha256": "1fcbbb2b7db536940d80d64863168f27f25b3b6c585c8f6522e5f38be3f800f9"
+    },
+    {
+      "path": "patches/rust/askama_derive-0.13.1/src/generator/node.rs",
+      "sha256": "5c1dbee8e6ad4dacfa0a6a0c796489d2dd76f4625363beba866194fea65e3677"
+    },
+    {
+      "path": "patches/rust/askama_derive-0.13.1/src/heritage.rs",
+      "sha256": "d726ea8a567be3503f7f6efa80f21fe009cc590dff63f0d4ad76cc8dd3c5bd43"
+    },
+    {
+      "path": "patches/rust/askama_derive-0.13.1/src/html.rs",
+      "sha256": "91ee580663d8ad08460373d9e5c8ed196ab0ce61eb113dc8d43ad19ca6671422"
+    },
+    {
+      "path": "patches/rust/askama_derive-0.13.1/src/input.rs",
+      "sha256": "0e2c0d4b574198511068069e7a11f6f2ab99a76281f45c7490f39cca631b9590"
+    },
+    {
+      "path": "patches/rust/askama_derive-0.13.1/src/integration.rs",
+      "sha256": "bcdc1b7b1729487a8e4c756890e6d356622b725f1b9a41bff76eca87e71eaa0b"
+    },
+    {
+      "path": "patches/rust/askama_derive-0.13.1/src/lib.rs",
+      "sha256": "0b9496bd40dc2bdca7ad825061e297ee9524ee18a30f7e065c4c6b583caca72a"
+    },
+    {
+      "path": "patches/rust/askama_derive-0.13.1/src/tests.rs",
+      "sha256": "262039b9f6cbbf7a838ec55afbb6d6c0ffdf135090a58e157c66b63c8ead0c3b"
+    },
+    {
+      "path": "patches/rust/askama_derive-0.13.1/templates/a.html",
+      "sha256": "b5bb9d8014a0f9b1d61e21e796d78dccdf1352f23cd32812f4850b878ae4944c"
+    },
+    {
+      "path": "patches/rust/askama_derive-0.13.1/templates/b.html",
+      "sha256": "7d865e959b2466918c9863afca942d0fb89d7c9ac0c99bafc3749504ded97730"
+    },
+    {
+      "path": "patches/rust/askama_derive-0.13.1/templates/include1.html",
+      "sha256": "5a4304e5548d5cf618779383dcc27eba93d826feff1c41a348101c734c034ea2"
+    },
+    {
+      "path": "patches/rust/askama_derive-0.13.1/templates/include2.html",
+      "sha256": "cd319fee61d9d0e8a00a40d55e91c338fd9e156e69773f03ba5c31db02892eb2"
+    },
+    {
+      "path": "patches/rust/askama_derive-0.13.1/templates/include3.html",
+      "sha256": "1121cfccd5913f0a63fec40a6ffd44ea64f9dc135c66634ba001d10bcf4302a2"
+    },
+    {
+      "path": "patches/rust/askama_derive-0.13.1/templates/sub/b.html",
+      "sha256": "7d865e959b2466918c9863afca942d0fb89d7c9ac0c99bafc3749504ded97730"
+    },
+    {
+      "path": "patches/rust/askama_derive-0.13.1/templates/sub/c.html",
+      "sha256": "bf07a7fbb825fc0aae7bf4a1177b2b31fcf8a3feeaf7092761e18c859ee52a9c"
+    },
+    {
+      "path": "patches/rust/askama_derive-0.13.1/templates/sub/sub1/d.html",
+      "sha256": "86b0c5a1e2b73b08fd54c727f4458649ed9fe3ad1b6e8ac9460c070113509a1e"
+    },
+    {
+      "path": "patches/rust/askama_derive-0.13.1/tomlfmt.toml",
+      "sha256": "a33c21547346656aead5f46f2f07e1965f4cf0c6f2a16deb8ec06019619267aa"
+    },
+    {
+      "path": "patches/rust/core-models-0.0.7/.cargo_vcs_info.json",
+      "sha256": "4cdfa06121704037f0e86f5939d5dc782a6545dfc85df013b78dc57e9d4c9b09"
+    },
+    {
+      "path": "patches/rust/core-models-0.0.7/.gitignore",
+      "sha256": "994a3255ae3e715d28b4e467422f5a66f717f668e0d1e938881bc26a58c93323"
+    },
+    {
+      "path": "patches/rust/core-models-0.0.7/CHANGELOG.md",
+      "sha256": "9d0c537e66d9dad4104e427520bfc91a0103795a5609ef2787c543bc75c81151"
+    },
+    {
+      "path": "patches/rust/core-models-0.0.7/Cargo.toml",
+      "sha256": "a12290aa58ca3069f869d9094f5e2971000a8027cf46a8dfa39b2841ce59b888"
+    },
+    {
+      "path": "patches/rust/core-models-0.0.7/Cargo.toml.orig",
+      "sha256": "ba97875c13d0fd01efbdedae11187056eb081384ee8f2940c161e47c642c1260"
+    },
+    {
+      "path": "patches/rust/core-models-0.0.7/readme.md",
+      "sha256": "7c18d70cd6e2135fee1bea48f76485e90b7049d347b097be05a615b5918c1157"
+    },
+    {
+      "path": "patches/rust/core-models-0.0.7/src/abstractions/bit.rs",
+      "sha256": "193c6f82d6384e6746b9489262ecc86cb7fa74d27d3691b7a68e2e88c0911ac6"
+    },
+    {
+      "path": "patches/rust/core-models-0.0.7/src/abstractions/bitvec.rs",
+      "sha256": "8db6f7e70ad1391beccac36e1a39eb75edc374a1e32491544bd6415c14fcd5a8"
+    },
+    {
+      "path": "patches/rust/core-models-0.0.7/src/abstractions/funarr.rs",
+      "sha256": "af82a9c85c562891d9b51119360f27da5f885ed7a29192b681a5339eb4302252"
+    },
+    {
+      "path": "patches/rust/core-models-0.0.7/src/abstractions/mod.rs",
+      "sha256": "5b63f84d826e6b2878e28dd50e4dced80bf7d6bea23f8ab9ff2318a514307ae8"
+    },
+    {
+      "path": "patches/rust/core-models-0.0.7/src/core_arch.rs",
+      "sha256": "00cbaee54e75a03c660d2e223a6d3520e5eb7c19fd114d29e725aef81ef03f25"
+    },
+    {
+      "path": "patches/rust/core-models-0.0.7/src/core_arch/x86.rs",
+      "sha256": "348f7dc561b87d0bef256e6ac23bfd247605e1a0b2314779095a36a16ca0630a"
+    },
+    {
+      "path": "patches/rust/core-models-0.0.7/src/core_arch/x86/interpretations.rs",
+      "sha256": "a70aa16d27d347b0f9fbf750a0165d06bb6b355a5b95a57a44e10ff463f3b0a2"
+    },
+    {
+      "path": "patches/rust/core-models-0.0.7/src/helpers.rs",
+      "sha256": "2200034671a9c53859353ae269308631d25f9042ed7b70f49adb62c3d7d6ca30"
+    },
+    {
+      "path": "patches/rust/core-models-0.0.7/src/lib.rs",
+      "sha256": "f6f27a3d1aa5f154108476165f9a1ee2897dfb2edf9d1809781197e15c537cb8"
+    },
+    {
+      "path": "patches/rust/openmls_libcrux_crypto-0.4.0/.cargo_vcs_info.json",
+      "sha256": "a7fae946bd7baf8285c91c9d4e50eee353452337119d0fd11dd2482d4c1426bc"
+    },
+    {
+      "path": "patches/rust/openmls_libcrux_crypto-0.4.0/CHANGELOG.md",
+      "sha256": "5dc322487ba6d82bb7e32064271b0e1187cdd467b891c4ce0657dcc1532a81f1"
+    },
+    {
+      "path": "patches/rust/openmls_libcrux_crypto-0.4.0/Cargo.toml",
+      "sha256": "32a2d47e33d03729a5719adfeb4639ef59254b948eae24ee8382e6abf508e6a9"
+    },
+    {
+      "path": "patches/rust/openmls_libcrux_crypto-0.4.0/Cargo.toml.orig",
+      "sha256": "a73680f15b9e0f1beb55ea6fcaf20cdafe11746b6832ab6cfa202e83f61097a0"
+    },
+    {
+      "path": "patches/rust/openmls_libcrux_crypto-0.4.0/LICENSE",
+      "sha256": "43e5e3c4b5cca67f9ea912f7e1929702a848aa765d3b3e14f25d3838a5a5565d"
+    },
+    {
+      "path": "patches/rust/openmls_libcrux_crypto-0.4.0/README.md",
+      "sha256": "a01dc85b3765a8eb182a1e6c72e13c54c800ba00f92257fdf735de2c66d510cd"
+    },
+    {
+      "path": "patches/rust/openmls_libcrux_crypto-0.4.0/src/crypto.rs",
+      "sha256": "6bde466ddbe756ac7560b18655f6c8a96116eee37d9f06a67a00442a8f14bd3e"
+    },
+    {
+      "path": "patches/rust/openmls_libcrux_crypto-0.4.0/src/ff1.rs",
+      "sha256": "25efc9390c43aa4bc5a5c9bb5995cd610d0a927bab70bb27f147f6918b2c818e"
+    },
+    {
+      "path": "patches/rust/openmls_libcrux_crypto-0.4.0/src/lib.rs",
+      "sha256": "6f764899813486f2ceb02ebd912426aa0ad99c364ee7ec0286f6b878c07da59d"
+    },
+    {
+      "path": "patches/rust/openmls_libcrux_crypto-0.4.0/src/rand.rs",
+      "sha256": "e8c54a12793c36ec3331778f76b3548b862cf6aefde8fb3c15be00adf7d1fbbf"
+    },
+    {
+      "path": "patches/rust/openmls_rust_crypto-0.6.0/.cargo_vcs_info.json",
+      "sha256": "0cd871ab017e95c29bb81a374656d792fb020908963cb1ea71d183c692b939c2"
+    },
+    {
+      "path": "patches/rust/openmls_rust_crypto-0.6.0/CHANGELOG.md",
+      "sha256": "a2bfa3dd0dcc22133dc9c164ab34e6047c10519a7530755c8ba4b04c2d92819b"
+    },
+    {
+      "path": "patches/rust/openmls_rust_crypto-0.6.0/Cargo.toml",
+      "sha256": "3652a765cb37657977cfb0c51b3899b3a29147c0e4e72883756730bb98bbdaa3"
+    },
+    {
+      "path": "patches/rust/openmls_rust_crypto-0.6.0/Cargo.toml.orig",
+      "sha256": "b31917cee3099249d0bf612be6100b2fd9cb61933c6131d0141a06b9edd0cc2d"
+    },
+    {
+      "path": "patches/rust/openmls_rust_crypto-0.6.0/README.md",
+      "sha256": "40c8a2082df8683a14fcb7861f1be983a85ff99d73e866a5ce2bc7319720e92b"
+    },
+    {
+      "path": "patches/rust/openmls_rust_crypto-0.6.0/src/ff1.rs",
+      "sha256": "5aeb4851e0db8587235bb87cd84d60e2d58c626a3693391d8e09fe91b56c4969"
+    },
+    {
+      "path": "patches/rust/openmls_rust_crypto-0.6.0/src/hmac.rs",
+      "sha256": "526b66462cfdd486dfc636b25b1a0faad3ac2e6bc44eb849d99d19a8127d9f18"
+    },
+    {
+      "path": "patches/rust/openmls_rust_crypto-0.6.0/src/lib.rs",
+      "sha256": "f58817ff70694be69b6912c2058dd9213e388274a7791c8bc8b1b299ea2797c8"
+    },
+    {
+      "path": "patches/rust/openmls_rust_crypto-0.6.0/src/provider.rs",
+      "sha256": "f67a506a7d72a6d71d5703cf9a793167c3d63f4440aad89ba3dc2d849db84ceb"
+    },
+    {
+      "path": "patches/rust/openmls_rust_crypto-0.6.0/src/rand_shim.rs",
+      "sha256": "8033c9bc5e45e964213f5fa6d469867f15a4042a1c7c2ca435aea8e087cf3351"
+    },
+    {
+      "path": "pnpm-lock.yaml",
+      "sha256": "2ba2576c079396150d219677abe75db815a3543c5a9dfa8ea82aa8443be2e62c"
+    },
+    {
+      "path": "pnpm-workspace.yaml",
+      "sha256": "f83875dc8dd097f91e29ac3f4cb70861891f1ecc0c125a08441841ac204ab2d2"
+    },
+    {
+      "path": "scripts/ios-build/README.md",
+      "sha256": "3d308b39a701968e42b3e094e279c0a5b62441e595ea114b443239159ffe0c4f"
+    },
+    {
+      "path": "scripts/ios-build/build-rust-macos.sh",
+      "sha256": "229d96745e2d609310a95c055b67de6f73d671b52fcfd127d53bdb688c6e612e"
+    },
+    {
+      "path": "scripts/ios-build/build-unsigned.sh",
+      "sha256": "83268dc716a8d07269f879c8d98246dc10635348afea47ce9d4544332465935e"
+    },
+    {
+      "path": "scripts/ios-build/export-source.py",
+      "sha256": "443c22e9e40e4b1e20ee76a13253c5617e7db8dd0d249ef902ab2008ca723303"
+    },
+    {
+      "path": "scripts/ios-build/github-workflow.yml",
+      "sha256": "df983520830f14315223fb6d797cdf4a7c8c136264718f1fb63decd468d64673"
+    },
+    {
+      "path": "scripts/ios-build/test-export.py",
+      "sha256": "482eee1f93fcddda13ef4072dd025bbf9be3834778d058e12425b4d1cf28f4d3"
+    },
+    {
+      "path": "scripts/ios-build/verify-export.py",
+      "sha256": "096854d8ed501a591ab755a3540101994296b80e85699a2a9b75c9eb84b9444b"
+    },
+    {
+      "path": "tsconfig.base.json",
+      "sha256": "2dfaa6f6168f618e0e6deff048c17e4f5f73d59325bd935d471905ae6773585c"
+    }
+  ]
+}

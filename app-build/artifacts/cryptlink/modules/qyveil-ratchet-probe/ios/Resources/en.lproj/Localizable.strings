@@ -1,0 +1,3 @@
+"QYVEIL_NEW_ENCRYPTED_MESSAGE" = "New encrypted message.";
+"QYVEIL_PUSH_LOCAL_TEST" = "Local notification test. This does not test Apple Push delivery.";
+"QYVEIL_PUSH_REMOTE_TEST" = "Test notification. Push reached this iPhone.";

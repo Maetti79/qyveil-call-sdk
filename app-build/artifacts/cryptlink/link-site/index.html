@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>CryptLink installieren</title>
+  <style>
+    :root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#0b1819;color:#f1f5ef;font:16px/1.6 system-ui,sans-serif;min-height:100svh;display:grid;place-items:center;padding:28px}main{max-width:520px}small{color:#b8eccd;letter-spacing:.18em}h1{font-size:38px;line-height:1.2;font-weight:600;letter-spacing:-1px}p{color:#9cafa9}.card{background:#132526;border:1px solid #29403e;border-radius:20px;padding:24px;margin:28px 0}button{font:600 16px system-ui;background:#b8eccd;color:#0b2520;border:0;border-radius:14px;padding:17px 22px;cursor:pointer;width:100%}button:disabled{opacity:.45;cursor:default}footer{font-size:12px;color:#9cafa9}
+  </style>
+</head>
+<body>
+  <main><small>CRYPTLINK</small><h1>Ein Link.<br>Eine private Nachricht.</h1>
+    <p>CryptLink verschlüsselt Nachrichten auf dem Gerät und teilt sie über vorhandene Messenger. Keine Konten, kein Nachrichtenserver.</p>
+    <section class="card"><h2>CryptLink auf deinem Gerät</h2><p>Installiere den nativen CryptLink-Build auf deinem iPhone oder Android-Gerät. Tauscht eure öffentlichen Schlüssel gegenseitig per QR-Code aus. Öffne anschließend den Nachrichtenlink erneut.</p>
+      <button id="open" disabled>In CryptLink öffnen</button><p id="status" aria-live="polite"></p>
+    </section>
+    <footer>Der verschlüsselte Inhalt liegt ausschließlich im URL-Fragment. Diese Seite überträgt ihn nicht und verwendet keine externen Skripte oder Tracking-Dienste. Der MVP bietet keine Forward Secrecy. App-Store-Installationslinks werden nach Bereitstellung des nativen Builds ergänzt.</footer>
+  </main>
+  <script>
+    const packet = location.hash.slice(1);
+    const button = document.getElementById('open');
+    const status = document.getElementById('status');
+    if (packet && packet.length <= 12000 && /^[A-Za-z0-9_-]+$/.test(packet)) {
+      button.disabled = false;
+      button.addEventListener('click', () => { location.href = 'cryptlink://message?data=' + packet; status.textContent = 'Falls die App nicht öffnet, installiere den nativen Build und tippe erneut.'; });
+    } else { status.textContent = 'Öffne diese Seite über einen vollständigen CryptLink-Nachrichtenlink.'; }
+  </script>
+</body>
+</html>
