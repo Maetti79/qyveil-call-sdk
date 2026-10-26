@@ -7,8 +7,12 @@
          key_derivation_algorithm(copy.key_derivation_algorithm),
 --- a/api/crypto/frame_crypto_transformer.cc
 +++ b/api/crypto/frame_crypto_transformer.cc
-@@ -675,3 +675,15 @@
--  uint8_t unencrypted_bytes = get_unencrypted_bytes(frame.get(), type_);
+@@ -675,11 +675,23 @@
+       sink_callback->OnTransformedFrame(std::move(frame));
+       return;
+     }
+   }
+ 
 +  // Validate the minimum AES-GCM frame before reading codec headers/trailers.
 +  // Both supported AES key sizes use a 16-byte authentication tag.
 +  const size_t minimum_encrypted_size = getIvSize() + 2 + 16;
@@ -16,7 +20,7 @@
 +    onFrameCryptionStateChanged(FrameCryptionState::kDecryptionFailed);
 +    return;
 +  }
-+  uint8_t unencrypted_bytes = get_unencrypted_bytes(frame.get(), type_);
+   uint8_t unencrypted_bytes = get_unencrypted_bytes(frame.get(), type_);
 +  if (unencrypted_bytes > data_in.size() ||
 +      data_in.size() - unencrypted_bytes < minimum_encrypted_size) {
 +    onFrameCryptionStateChanged(FrameCryptionState::kDecryptionFailed);
@@ -24,7 +28,15 @@
 +  }
  
    webrtc::Buffer frame_header =
-@@ -751,3 +763,8 @@
+       webrtc::Buffer::CreateUninitializedWithSize(unencrypted_bytes);
+   for (size_t i = 0; i < unencrypted_bytes; i++) {
+     frame_header[i] = data_in[i];
+@@ -746,10 +758,15 @@
+   } else if (FrameIsH265(frame.get(), type_) &&
+              NeedsRbspUnescaping(encrypted_buffer)) {
+     encrypted_buffer.SetData(
+         H265::ParseRbsp(encrypted_buffer.data(), encrypted_buffer.size()));
+ #endif // RTC_ENABLE_H265
    }
  
 +  if (encrypted_buffer.size() < static_cast<size_t>(ivLength) + 2 + 16) {
@@ -33,3 +45,5 @@
 +  }
 +
    webrtc::Buffer encrypted_payload =
+       webrtc::Buffer::CreateUninitializedWithSize(encrypted_buffer.size() - ivLength - 2);
+   for (size_t i = 0; i < encrypted_payload.size(); i++) {

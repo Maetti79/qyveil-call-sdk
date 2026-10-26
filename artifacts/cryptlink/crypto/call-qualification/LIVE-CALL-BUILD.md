@@ -29,6 +29,19 @@ input length and can subtract IV/trailer lengths from an undersized buffer.
 The local SDK patch now rejects incomplete AES-GCM frames before these reads
 and checks the post-RBSP buffer before subtraction.
 
+Patch application uses `git apply --check` followed by `git apply`, both locally
+and on the Apple worker. Expanded context identifies the decryptor rather than
+the similar encryption code. The complete patch is checked before either file
+is modified. Reproduce against downloaded files from the locked WebRTC revision:
+
+```sh
+python test_runner.py --upstream-header /path/frame_crypto_transformer.h \
+  --upstream-source /path/frame_crypto_transformer.cc
+```
+
+This checks the resulting source hash, placement, and rejection of already
+patched or incompatible sources. It is not an execution of the media tests.
+
 The SDK builder now requires actual frame-transformer tests, in addition to
 the existing key-provider and data-packet checks:
 

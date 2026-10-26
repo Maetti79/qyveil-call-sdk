@@ -19,6 +19,7 @@ spec = importlib.util.spec_from_file_location("call_sdk_builder", HERE / "build_
 builder = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(builder)
 UPSTREAM_HEADER = None
+UPSTREAM_SOURCE = None
 UPSTREAM_IOS_BUILDER = None
 EXPECTED_HEADER_SHA256 = "97e5f1bdbfc6b9167668b12b895bff7fd72c5906a533e1a961bb78367d7e8a43"
 
@@ -36,6 +37,47 @@ def success_report():
 
 
 class RunnerTests(unittest.TestCase):
+    def test_complete_patch_applies_to_pinned_source_and_only_decryption(self):
+        if UPSTREAM_SOURCE is None or UPSTREAM_HEADER is None:
+            self.skipTest("Pass --upstream-header and --upstream-source for full patch check")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "api/crypto"
+            target.mkdir(parents=True)
+            header = target / "frame_crypto_transformer.h"
+            source = target / "frame_crypto_transformer.cc"
+            header.write_bytes(UPSTREAM_HEADER.read_bytes())
+            source.write_bytes(UPSTREAM_SOURCE.read_bytes())
+            subprocess.run(["git", "init", "-q", root], check=True)
+            candidate = HERE / "patches/preserve-discard-policy.diff"
+            # Exactly the two commands used on the Apple worker, not an
+            # in-memory substitute or a different operating system patch tool.
+            for args in (["--check"], []):
+                subprocess.run(["git", "apply", *args, candidate], cwd=root,
+                               check=True, capture_output=True, text=True)
+            self.assertEqual(hashlib.sha256(source.read_bytes()).hexdigest(),
+                             "38d6ad7b40c7f59e18ae1832ba81862971cdb1ae1df2e2262f1eb682517a7c0e")
+            before, decrypt = source.read_text().split(
+                "void FrameCryptorTransformer::decryptFrame(", 1)
+            self.assertNotIn("minimum_encrypted_size", before)
+            self.assertEqual(decrypt.count("const size_t minimum_encrypted_size"), 1)
+            self.assertIn("encrypted_buffer.size() < static_cast<size_t>(ivLength) + 2 + 16",
+                          decrypt)
+            patched_header = header.read_bytes()
+            second = subprocess.run(["git", "apply", "--check", candidate], cwd=root,
+                                    capture_output=True)
+            self.assertNotEqual(second.returncode, 0, "Already-patched source must fail")
+            # A failed complete preflight must not partly modify the header.
+            header.write_bytes(UPSTREAM_HEADER.read_bytes())
+            source.write_bytes(UPSTREAM_SOURCE.read_bytes().replace(
+                b"uint8_t unencrypted_bytes = get_unencrypted_bytes(frame.get(), type_);",
+                b"uint8_t codec_header_length = 0;"))
+            wrong = subprocess.run(["git", "apply", "--check", candidate], cwd=root,
+                                   capture_output=True)
+            self.assertNotEqual(wrong.returncode, 0)
+            self.assertEqual(header.read_bytes(), UPSTREAM_HEADER.read_bytes())
+            self.assertNotEqual(header.read_bytes(), patched_header)
+
     def test_pinned_target_and_paths(self):
         lock = builder.load_lock()
         self.assertEqual(lock["frameKeyBits"], 256)
@@ -225,9 +267,9 @@ class RunnerTests(unittest.TestCase):
             original = content.decode()
             copy_ctor = original.split("KeyProviderOptions(KeyProviderOptions& copy)", 1)[1].split("{}", 1)[0]
             self.assertNotIn("discard_frame_when_cryptor_not_ready(copy.", copy_ctor)
-            # Verify the exact, single-hunk candidate against the pinned source.
-            # The native Mac runner separately uses its real system patch tool.
-            diff = (HERE / "patches/preserve-discard-policy.diff").read_text().splitlines()
+            # Isolate the header section of the multi-file candidate patch.
+            diff = (HERE / "patches/preserve-discard-policy.diff").read_text().split(
+                "--- a/api/crypto/frame_crypto_transformer.cc", 1)[0].splitlines()
             self.assertEqual(diff[:3], [
                 "--- a/api/crypto/frame_crypto_transformer.h",
                 "+++ b/api/crypto/frame_crypto_transformer.h",
@@ -276,8 +318,10 @@ int main() {
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--upstream-header", type=Path)
+    parser.add_argument("--upstream-source", type=Path)
     parser.add_argument("--upstream-ios-builder", type=Path)
     args, remaining = parser.parse_known_args()
+    UPSTREAM_SOURCE = args.upstream_source
     UPSTREAM_HEADER = args.upstream_header
     UPSTREAM_IOS_BUILDER = args.upstream_ios_builder
     if UPSTREAM_HEADER is None:

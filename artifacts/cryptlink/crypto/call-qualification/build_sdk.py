@@ -208,7 +208,10 @@ def build(work, lock):
 
     # Local, explicitly documented candidate fix; never label it upstream.
     patch = HERE / "patches/preserve-discard-policy.diff"
-    run(["patch", "--batch", "--forward", "--fuzz=0", "-p1", "-i", patch], cwd=src, env=env)
+    # Use the same strict patch engine in local regression tests and Apple CI.
+    # Check the complete multi-file patch before changing any source file.
+    run(["git", "apply", "--check", patch], cwd=src, env=env)
+    run(["git", "apply", patch], cwd=src, env=env)
     shutil.copyfile(HERE / "qualification_tests.inc", src / "api/crypto/qyveil_qualification_tests.inc")
     shutil.copyfile(HERE / "media_frame_tests.inc", src / "api/crypto/qyveil_media_frame_tests.inc")
     tests = src / "api/crypto/frame_crypto_transformer_unittest.cc"
