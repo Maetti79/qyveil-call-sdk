@@ -57,6 +57,10 @@ The original symbols remain in private App Storage for later crash analysis;
 do not delete or publish the original qualification bundle.
 
 Expo prebuild generates the native project from the existing static app.json.
+The app deployment target is at least **iOS 16.4**, as required by Expo 57;
+missing Podfile properties must not override that SDK default with iOS 16.0.
+An explicitly higher deployment target is preserved. Individual custom pods
+may declare a lower library minimum; they do not lower the app target.
 CocoaPods checks the SDK inventory. Xcode builds Release for generic iOS with
 code signing disabled, including the namespaced call SDK alongside message
 WebRTC. Only the app ZIP, result bundle, logs and limited evidence are retained

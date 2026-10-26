@@ -9,14 +9,15 @@ cd "$ROOT"
 node artifacts/cryptlink/scripts/check-live-call-build.mjs
 cd "$APP"
 CI=1 pnpm exec expo prebuild --platform ios --no-install
-# Both module podspecs require iOS 16+. Keep prebuild's newer default if present.
+# Expo 57 requires iOS 16.4. Missing properties use Expo's default, not 16.0.
+# Keep any explicit newer app target instead of lowering it.
 python3 - <<'PY'
 import json
 from pathlib import Path
 p = Path("ios/Podfile.properties.json")
 value = json.loads(p.read_text())
-if tuple(int(x) for x in value.get("ios.deploymentTarget", "0").split(".")) < (16, 0):
-    value["ios.deploymentTarget"] = "16.0"
+if tuple(int(x) for x in value.get("ios.deploymentTarget", "0").split(".")) < (16, 4):
+    value["ios.deploymentTarget"] = "16.4"
 p.write_text(json.dumps(value, indent=2) + "\n")
 PY
 (cd ios && pod install)

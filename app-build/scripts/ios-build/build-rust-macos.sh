@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT/artifacts/cryptlink/crypto/olm-qualification"
 test "$(uname -s)" = Darwin
-export IPHONEOS_DEPLOYMENT_TARGET=16.0
+export IPHONEOS_DEPLOYMENT_TARGET=16.4
 rustup toolchain install 1.99.1 --profile minimal
 rustup target add --toolchain 1.99.1 aarch64-apple-ios aarch64-apple-ios-sim
 for target in aarch64-apple-ios aarch64-apple-ios-sim; do

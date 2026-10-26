@@ -2089,11 +2089,11 @@
     },
     {
       "path": "scripts/ios-build/build-rust-macos.sh",
-      "sha256": "229d96745e2d609310a95c055b67de6f73d671b52fcfd127d53bdb688c6e612e"
+      "sha256": "fe4ac0ae1c9fcd074388e61549c06d27ab4c39ec4811fd1833b4af09532d7106"
     },
     {
       "path": "scripts/ios-build/build-unsigned.sh",
-      "sha256": "83268dc716a8d07269f879c8d98246dc10635348afea47ce9d4544332465935e"
+      "sha256": "196a045126102594e57e097099b0db3f16feb4ba90d5e7b4f8abafae8e1bc4ad"
     },
     {
       "path": "scripts/ios-build/export-source.py",
@@ -2105,11 +2105,11 @@
     },
     {
       "path": "scripts/ios-build/README.md",
-      "sha256": "8b252e9bb31760d3bbf521c59409109e7366f66d93fc0a4bff0721c9243019d6"
+      "sha256": "198e3b27cf6e513cff574808e56ca0e6174ad6371bb4a4cdc611a035852d0498"
     },
     {
       "path": "scripts/ios-build/test-export.py",
-      "sha256": "8199ec6083f105a457fd8ae8f84fae34b58a76df2313075ba78cfa867f3eba58"
+      "sha256": "62c32617addb7689f020aa97e7e1672ecc4aadcb4ecbd06d759f494f1f43bd2a"
     },
     {
       "path": "scripts/ios-build/verify-export.py",

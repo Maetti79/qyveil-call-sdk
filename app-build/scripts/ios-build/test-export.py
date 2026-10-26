@@ -1,5 +1,9 @@
 import importlib.util
+import json
 from pathlib import Path
+import subprocess
+import sys
+import tempfile
 import unittest
 
 spec = importlib.util.spec_from_file_location("export_source", Path(__file__).with_name("export-source.py"))
@@ -46,6 +50,25 @@ class ExportPolicy(unittest.TestCase):
         # Output falls back to the shell RUNNER_TEMP inside the build step.
         build = Path(__file__).with_name("build-unsigned.sh").read_text()
         self.assertIn('${RUNNER_TEMP:-/tmp}/qyveil-unsigned', build)
+
+    def test_deployment_target_meets_expo_57_without_lowering_newer_targets(self):
+        script = Path(__file__).with_name("build-unsigned.sh").read_text()
+        code = script.split("python3 - <<'PY'\n", 1)[1].split("\nPY", 1)[0]
+        for previous, expected in [(None, "16.4"), ("16.0", "16.4"), ("15.1", "16.4"),
+                                   ("16.4", "16.4"), ("16.4.1", "16.4.1"), ("17.0", "17.0")]:
+            with self.subTest(previous=previous), tempfile.TemporaryDirectory() as directory:
+                props = Path(directory) / "ios/Podfile.properties.json"
+                props.parent.mkdir()
+                value = {"unrelatedSetting": "preserve"}
+                if previous is not None:
+                    value["ios.deploymentTarget"] = previous
+                props.write_text(json.dumps(value))
+                subprocess.run([sys.executable, "-c", code], cwd=directory, check=True)
+                result = json.loads(props.read_text())
+                self.assertEqual(result["ios.deploymentTarget"], expected)
+                self.assertEqual(result["unrelatedSetting"], "preserve")
+        rust = Path(__file__).with_name("build-rust-macos.sh").read_text()
+        self.assertIn("IPHONEOS_DEPLOYMENT_TARGET=16.4", rust)
 
 
 if __name__ == "__main__":
