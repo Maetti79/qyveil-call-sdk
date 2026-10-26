@@ -89,9 +89,12 @@ std::optional<std::vector<uint8_t>> QyveilTransformMedia(
   // drop paths. A negative result cannot be inferred from an arbitrary sleep.
   Event completed;
   auto sink = make_ref_counted<QyveilFrameSink>();
-  auto transformer = make_ref_counted<FrameCryptorTransformer>(
+  // This pinned class already inherits RefCountedObject<FrameTransformerInterface>.
+  // make_ref_counted's overloads intentionally exclude this concrete,
+  // already-refcounted type; adopt it directly into its owning scoped_refptr.
+  scoped_refptr<FrameCryptorTransformer> transformer(new FrameCryptorTransformer(
       nullptr, "public-frame-fixture", media,
-      FrameCryptorTransformer::Algorithm::kAesGcm, provider);
+      FrameCryptorTransformer::Algorithm::kAesGcm, provider));
   transformer->SetEnabled(true);
   transformer->SetKeyIndex(0);
   scoped_refptr<FrameTransformerInterface> public_api = transformer;

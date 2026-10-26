@@ -18,6 +18,17 @@ def success():
 
 
 class MediaRunnerTests(unittest.TestCase):
+    def test_concrete_refcounted_transformer_is_owned_directly(self):
+        # Source regression guard only; the Apple worker still compiles/runs
+        # the full fixture against the real pinned WebRTC implementation.
+        source = (runner.HERE / "media_frame_tests.inc").read_text()
+        self.assertIn(
+            "scoped_refptr<FrameCryptorTransformer> transformer(new FrameCryptorTransformer(",
+            source)
+        self.assertNotRegex(source, r"make_ref_counted\s*<\s*FrameCryptorTransformer\s*>")
+        self.assertIn("public_api = nullptr;", source)
+        self.assertIn("transformer = nullptr;", source)
+
     def test_all_named_tests_required(self):
         runner.validate_report(success())
         for name in runner.REQUIRED:
