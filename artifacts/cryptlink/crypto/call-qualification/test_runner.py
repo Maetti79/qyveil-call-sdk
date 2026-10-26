@@ -113,6 +113,28 @@ class RunnerTests(unittest.TestCase):
                         builder.bootstrap_depot_tools(Path("/isolated/depot_tools"), {})
                 self.assertEqual(run.call_count, failed_step + 1)
 
+    def test_ios_output_is_inside_upstream_source_and_shared_with_packaging(self):
+        src = Path("/disposable/source/webrtc/src")
+        env = {"PATH": "/isolated/tools"}
+        with patch.object(builder, "run") as run:
+            framework = builder.build_ios_framework(src, "15.1", env)
+        run.assert_called_once_with([
+            src / "tools_webrtc/ios/build_ios_libs.sh",
+            "--output-dir", src / "out/qyveil-call-sdk-ios",
+            "--build_config", "release",
+            "--arch", "device:arm64", "simulator:arm64",
+            "--deployment-target", "15.1",
+            "--extra-gn-args", "rtc_use_h264=false", "rtc_build_examples=false",
+            "rtc_enable_protobuf=false", "rtc_enable_symbol_export=true",
+        ], cwd=src, env=env)
+        self.assertTrue(framework.is_relative_to(src))
+        self.assertEqual(framework, src / "out/qyveil-call-sdk-ios/LiveKitWebRTC.xcframework")
+
+    def test_ios_build_failure_cannot_return_a_candidate_path(self):
+        with patch.object(builder, "run", side_effect=subprocess.CalledProcessError(1, "ios-build")):
+            with self.assertRaises(subprocess.CalledProcessError):
+                builder.build_ios_framework(Path("/disposable/source/webrtc/src"), "15.1", {})
+
     def test_manual_only_workflow_does_not_publish_or_change_pods(self):
         root = builder.APP.parents[1]
         workflow_path = root / ".github/workflows/qualify-call-sdk.yml"

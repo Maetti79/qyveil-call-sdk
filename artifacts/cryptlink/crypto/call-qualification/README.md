@@ -96,7 +96,9 @@ The runner:
 3. Builds and runs real WebRTC host crypto tests, requiring the specific
    named AES-256/local tests to complete without skips or failures.
 4. Builds iOS arm64 device and simulator frameworks with generated dependency
-   license inventory.
+   license inventory. Intermediate iOS output stays under
+   `source/webrtc/src/out/qyveil-call-sdk-ios/` inside the disposable checkout,
+   as required by the upstream build script; returned results remain in `result/`.
 5. Compiles and links `SDKProbe.mm` against both iOS slices. The probe calls
    the explicit 256-bit initializer; **compilation/linking does not execute
    that probe**.

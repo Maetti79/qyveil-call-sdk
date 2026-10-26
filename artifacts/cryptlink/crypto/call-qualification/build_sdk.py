@@ -98,6 +98,21 @@ def compile_probe(framework, sdk, target, output, env):
     ], env=env)
 
 
+def build_ios_framework(src, minimum_ios, env):
+    # Upstream requires --output-dir beneath SRC_DIR. Keep intermediate
+    # products inside the disposable checkout, not beside it in work/.
+    ios = src / "out/qyveil-call-sdk-ios"
+    run([
+        src / "tools_webrtc/ios/build_ios_libs.sh",
+        "--output-dir", ios, "--build_config", "release",
+        "--arch", "device:arm64", "simulator:arm64",
+        "--deployment-target", minimum_ios,
+        "--extra-gn-args", "rtc_use_h264=false", "rtc_build_examples=false",
+        "rtc_enable_protobuf=false", "rtc_enable_symbol_export=true",
+    ], cwd=src, env=env)
+    return ios / "LiveKitWebRTC.xcframework"
+
+
 def build(work, lock):
     if platform.system() != "Darwin":
         raise ValueError("Apple SDK build requires macOS with Xcode; no build was started")
@@ -185,16 +200,7 @@ def build(work, lock):
     receipt["hostCryptoTestsPassed"] = True
     receipt_file.write_text(json.dumps(receipt, indent=2) + "\n")
 
-    ios = work / "ios"
-    run([
-        src / "tools_webrtc/ios/build_ios_libs.sh",
-        "--output-dir", ios, "--build_config", "release",
-        "--arch", "device:arm64", "simulator:arm64",
-        "--deployment-target", lock["minimumIOS"],
-        "--extra-gn-args", "rtc_use_h264=false", "rtc_build_examples=false",
-        "rtc_enable_protobuf=false", "rtc_enable_symbol_export=true",
-    ], cwd=src, env=env)
-    framework = ios / "LiveKitWebRTC.xcframework"
+    framework = build_ios_framework(src, lock["minimumIOS"], env)
     # iOS/simulator have no macOS-style versioned framework symlink layout.
     compile_probe(framework / "ios-arm64/LiveKitWebRTC.framework",
                   "iphoneos", "arm64-apple-ios" + lock["minimumIOS"],
