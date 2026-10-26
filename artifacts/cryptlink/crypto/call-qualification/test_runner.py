@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import call, patch
 
 HERE = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
@@ -85,6 +86,32 @@ class RunnerTests(unittest.TestCase):
             self.assertNotEqual(run.returncode, 0)
             self.assertIn("requires macOS", run.stderr)
             self.assertFalse(work.exists())
+
+    def test_bootstrap_initializes_pinned_tools_and_checks_gn_interpreter(self):
+        depot = Path("/isolated/depot_tools")
+        env = {"PATH": "/usr/bin", "DEPOT_TOOLS_UPDATE": "1",
+               "DEPOT_TOOLS_BOOTSTRAP_PYTHON3": "0",
+               "DEPOT_TOOLS_DIR": "/unrelated/depot_tools"}
+        original = dict(env)
+        expected = dict(env, DEPOT_TOOLS_DIR=str(depot), DEPOT_TOOLS_UPDATE="0",
+                        DEPOT_TOOLS_BOOTSTRAP_PYTHON3="1")
+        with patch.object(builder, "run") as run:
+            builder.bootstrap_depot_tools(depot, env)
+        self.assertEqual(run.call_args_list, [
+            call(["bash", depot / "ensure_bootstrap"], cwd=depot, env=expected),
+            call([depot / "python-bin/python3", "--version"], cwd=depot, env=expected),
+        ])
+        self.assertEqual(env, original)
+
+    def test_bootstrap_failure_cannot_silently_continue(self):
+        for failed_step in (0, 1):
+            with self.subTest(failed_step=failed_step):
+                failure = subprocess.CalledProcessError(1, "bootstrap-or-python")
+                results = [None] * failed_step + [failure]
+                with patch.object(builder, "run", side_effect=results) as run:
+                    with self.assertRaises(subprocess.CalledProcessError):
+                        builder.bootstrap_depot_tools(Path("/isolated/depot_tools"), {})
+                self.assertEqual(run.call_count, failed_step + 1)
 
     def test_manual_only_workflow_does_not_publish_or_change_pods(self):
         root = builder.APP.parents[1]

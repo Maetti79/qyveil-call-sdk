@@ -89,7 +89,9 @@ and does not change the app's CocoaPods dependencies.
 
 The runner:
 
-1. Bootstraps the pinned upstream sources and upstream namespace/test patches.
+1. Explicitly initializes the pinned depot_tools Python/CIPD bootstrap without
+   updating its Git revision, checks the `python-bin/python3` interpreter used
+   by `gn`, then fetches upstream sources and namespace/test patches.
 2. Applies the local discard-policy fix and adds the local qualification tests.
 3. Builds and runs real WebRTC host crypto tests, requiring the specific
    named AES-256/local tests to complete without skips or failures.

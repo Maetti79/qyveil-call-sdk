@@ -74,6 +74,18 @@ def clone_locked(repo, destination, env):
         raise ValueError("Repository pin verification failed")
 
 
+def bootstrap_depot_tools(depot, env):
+    # With self-update disabled, gclient can run through vpython without
+    # initializing the separate python-bin shim used by gn.
+    bootstrap_env = dict(env, DEPOT_TOOLS_DIR=str(depot),
+                         DEPOT_TOOLS_UPDATE="0",
+                         DEPOT_TOOLS_BOOTSTRAP_PYTHON3="1")
+    run(["bash", depot / "ensure_bootstrap"], cwd=depot, env=bootstrap_env)
+    # ensure_bootstrap has background/best-effort steps; its exit status alone
+    # does not prove that the interpreter required by gn can actually start.
+    run([depot / "python-bin/python3", "--version"], cwd=depot, env=bootstrap_env)
+
+
 def compile_probe(framework, sdk, target, output, env):
     sysroot = run(["xcrun", "--sdk", sdk, "--show-sdk-path"], capture=True, env=env)
     run([
@@ -126,6 +138,7 @@ def build(work, lock):
     clone_locked(lock["builder"], builder, env)
     clone_locked(lock["depotTools"], sources / "depot_tools", env)
     env["PATH"] = str(sources / "depot_tools") + os.pathsep + env.get("PATH", "")
+    bootstrap_depot_tools(sources / "depot_tools", env)
     # Upstream apple_prefixed applies its LK / LiveKitWebRTC namespace patch.
     # This target fetches sources; its run.py branch does not build platforms.
     run([
