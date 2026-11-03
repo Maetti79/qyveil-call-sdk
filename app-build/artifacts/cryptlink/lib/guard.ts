@@ -25,6 +25,10 @@ export async function lockMessages() { hideRead(); if (nativeGuard) await native
 
 interface PrivacyModule {
   voiceVersion?(): number;
+  inlineVoiceVersion?(): number;
+  mapPreviewVersion?(): number;
+  getMapPreview?(): Promise<boolean>;
+  setMapPreview?(enabled: boolean): Promise<boolean>;
   startVoiceRecording?(): Promise<boolean>;
   voiceRecordingStatus?(): Promise<{ seconds: number; recording: boolean; playing: boolean }>;
   stopVoiceRecording?(): Promise<{ base64: string; name: string; size: number; duration: number }>;
@@ -33,6 +37,9 @@ interface PrivacyModule {
   discardVoiceRecording?(): Promise<void>;
   playVoice?(id: string, closeLabel: string, incoming?: boolean): Promise<boolean>;
   mediaViewVersion?(): number;
+  walletChatReadingVersion?(): number;
+  fileViewVersion?(): number;
+  openFile?(id: string, closeLabel: string): Promise<boolean>;
   armMedia?(id: string, connection: string, receipt: string): Promise<boolean>;
   fileReadingVersion?(): number;
   pickFile?(): Promise<{ base64: string; name: string; size: number } | null>;

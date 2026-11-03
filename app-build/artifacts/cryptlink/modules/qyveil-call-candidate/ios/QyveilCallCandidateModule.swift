@@ -10,20 +10,64 @@ public final class QyveilCallCandidateModule: Module {
       QyveilLiveCallSetHandler { [weak self] event in
         self?.sendEvent("callEvent", event as? [String: Any] ?? [:])
       }
+      DispatchQueue.main.async {
+        QyveilSystemCalls.shared.handler = { [weak self] event in self?.sendEvent("callEvent", event) }
+      }
     }
     OnDestroy {
+      DispatchQueue.main.async { QyveilSystemCalls.shared.teardown() }
       QyveilLiveCallSetHandler(nil)
       QyveilLiveCallCommand(["action": "stop"]) { _, _ in }
     }
     Function("liveCallVersion") {
       (QyveilCallCandidateStatus()["experimentalCallsIncluded"] as? Bool) == true ? 1 : 0
     }
+    Function("systemCallVersion") {
+      (QyveilCallCandidateStatus()["experimentalCallsIncluded"] as? Bool) == true ? 1 : 0
+    }
+    Function("systemCallStatus") {
+      ["version": 1, "backgroundIncoming": true, "pinFreeEstablishment": false] as [String: Any]
+    }
+    AsyncFunction("systemCallPending") { (promise: Promise) in
+      DispatchQueue.main.async { promise.resolve(QyveilSystemCalls.shared.snapshot()) }
+    }
+    AsyncFunction("systemCallPreferences") { (audio: Bool, video: Bool, promise: Promise) in
+      DispatchQueue.main.async {
+        QyveilVoIP.shared.start()
+        QyveilVoIP.shared.configure(audio: audio, video: video)
+        promise.resolve(["configured": true])
+      }
+    }
+    AsyncFunction("systemCallCommand") { (command: [String: Any], promise: Promise) in
+      DispatchQueue.main.async {
+        guard (QyveilCallCandidateStatus()["experimentalCallsIncluded"] as? Bool) == true else {
+          promise.reject("ERR_QYVEIL_SYSTEM_CALL", "Live call SDK required"); return
+        }
+        QyveilSystemCalls.shared.command(command) { result, error in
+          if let error = error { promise.reject("ERR_QYVEIL_SYSTEM_CALL", error) }
+          else { promise.resolve(result) }
+        }
+      }
+    }
     AsyncFunction("callCommand") { (command: [String: Any], promise: Promise) in
-      QyveilLiveCallCommand(command) { result, error in
-        if let error = error {
-          promise.reject("ERR_QYVEIL_CALL", error)
-        } else {
-          promise.resolve(result as? [String: Any] ?? [:])
+      DispatchQueue.main.async {
+        var media = command
+        // Do not allow JS to choose audio ownership independently of CallKit.
+        media.removeValue(forKey: "systemManaged")
+        media.removeValue(forKey: "systemAudioActive")
+        if command["action"] as? String == "prepare", let id = command["callId"] as? String {
+          let configuration = QyveilSystemCalls.shared.mediaConfiguration(for: id)
+          guard configuration["systemManaged"] as? Bool == true else {
+            promise.reject("ERR_QYVEIL_SYSTEM_CALL", "An active CallKit call is required"); return
+          }
+          for (key, value) in configuration { media[key] = value }
+        }
+        QyveilLiveCallCommand(media) { result, error in
+          if let error = error {
+            promise.reject("ERR_QYVEIL_CALL", error)
+          } else {
+            promise.resolve(result as? [String: Any] ?? [:])
+          }
         }
       }
     }

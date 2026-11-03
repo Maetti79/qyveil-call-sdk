@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
-import { TextInput } from '@/components/LocalizedTextInput';
+import { Linking } from 'react-native';
+import { ReadingDurationSettings } from '@/components/ReadingDurationSettings';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { KeyboardAwareScrollViewCompat as ScrollView } from '@/components/KeyboardAwareScrollViewCompat';
 import { useVault } from '@/providers/VaultProvider';
 import { useColors } from '@/hooks/useColors';
-import { Action, AppText, Card, Notice, Screen, layout } from '@/components/ui';
+import { Action, AppText, Card, Notice, Screen, SettingsTypography, layout } from '@/components/ui';
+import { Details } from '@/components/pairing/kit';
 import { SecuritySettings } from '@/components/SecuritySettings';
 import { hideRead, validReadingSetting as validReadSeconds } from '@/lib/reading';
 import { automaticReadingAvailable } from '@/lib/ratchet-lab';
@@ -12,8 +14,16 @@ import { parallelPrivacyAvailable } from '@/lib/guard';
 import { LanguageDropdown } from '@/components/LanguageDropdown';
 import { InstalledBuildInfo } from '@/components/InstalledBuildInfo';
 import { TransferSettings } from '@/components/TransferSettings';
+import { PairingSettings } from '@/components/PairingSettings';
+import { PanicPinSettings } from '@/components/PanicPinSettings';
 import { LiveCallSettings } from '@/components/LiveCallSettings';
 import { CallSDKTestSettings } from '@/components/CallSDKTestSettings';
+import { CaptureProtectionSettings } from '@/components/CaptureProtectionSettings';
+import { MapPreviewSettings } from '@/components/MapPreviewSettings';
+import { SecurityProfileSettings } from '@/components/SecurityProfileSettings';
+import { BackgroundAccessSettings } from '@/components/BackgroundAccessSettings';
+import { WalletSettings } from '@/components/WalletSettings';
+import { ThemeSettings } from '@/components/ThemeSettings';
 
 type Status = { key: string; error: boolean; text: string } | null;
 
@@ -21,7 +31,7 @@ export default function SettingsScreen() {
   const vault = useVault(); const c = useColors();
   const { language, setLanguage } = useLanguage(); const en = language === 'en';
   const t = (de: string, english: string) => en ? english : de;
-  const [readSeconds, setReadSeconds] = useState<string | null>(null);
+  const [readSeconds, setReadSeconds] = useState<number | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState('');
   const [status, setStatus] = useState<Status>(null);
@@ -32,14 +42,16 @@ export default function SettingsScreen() {
     finally { setBusy(''); }
   };
   const statusFor = (key: string) => status?.key === key ? <Notice error={status.error}>{status.text}</Notice> : null;
-  const secondsInput = readSeconds ?? String(vault.settings.readSeconds ?? 15);
-  const seconds = secondsInput.trim() === '' ? NaN : Number(secondsInput);
+  const seconds = readSeconds ?? vault.settings.readSeconds ?? 15;
   const autoAvailable = automaticReadingAvailable && parallelPrivacyAvailable;
 
-  return <Screen title={t('Einstellungen', 'Settings')} literalTitle bottom={false}>
+  return <SettingsTypography><Screen title={t('Einstellungen', 'Settings')} literalTitle bottom={false} material>
     <ScrollView contentContainerStyle={[layout.page, { paddingBottom: 110 }]} keyboardShouldPersistTaps="handled">
-      <AppText literal variant="title">{t('Auf deinem Gerät.\nUnter deiner Kontrolle.', 'On your device.\nUnder your control.')}</AppText>
       <InstalledBuildInfo />
+      <Action testID="transfer-onepager" secondary icon="external-link" label={t('Fragen? Hilfe auf qyveil.com', 'Questions? Help at qyveil.com')}
+        onPress={() => { void Linking.openURL('https://qyveil.com').catch(() => setStatus({ key: 'website', error: true,
+          text: t('Website konnte nicht geöffnet werden.', 'Could not open the website.') })); }} />
+      {statusFor('website')}
       {vault.legacyBlocked && <Notice>{t('Ein älterer Datenbestand bleibt unverändert auf diesem Gerät. Sein Zugriff ist gesperrt; er wird nicht automatisch übernommen oder gelöscht.', 'An older data store remains unchanged on this device. Access is blocked; it is not automatically imported or deleted.')}</Notice>}
       <Card><AppText literal variant="label">{t('Sprache', 'Language')}</AppText>
         <LanguageDropdown value={language} disabled={!!busy} onChange={next =>
@@ -47,26 +59,46 @@ export default function SettingsScreen() {
             t('Sprache konnte nicht gespeichert werden. Erneut versuchen.', 'Could not save the language. Try again.'))} />
         {statusFor('lang')}
       </Card>
-      <TransferSettings />
-      <SecuritySettings />
-      <LiveCallSettings />
-      <CallSDKTestSettings />
-      <Card><AppText literal variant="small" style={{ color: c.primary }}>{t('PRIVATES LESEN', 'PRIVATE READING')}</AppText>
-        <AppText literal variant="label">{t('Nachrichtenanzeige', 'Message display')}</AppText>
-        <AppText literal style={{ color: c.mutedForeground }}>{t('0: normale Nachrichten automatisch und ohne Zeitlimit anzeigen. 1–30: eine Nachricht nach Antippen für diese Anzahl Sekunden. Einmalige und passwortgeschützte Nachrichten brauchen immer einen Tap; bei 0 bleiben sie nach dem Öffnen höchstens 15 Sekunden sichtbar. App-Wechsel, Sperren und Navigation verbergen Nachrichten.',
-          '0: show ordinary messages automatically, without a timer. 1–30: tap to show one message for that many seconds. One-time and password-protected messages always require a tap; at 0 they remain visible for up to 15 seconds after opening. Switching apps, locking and navigation hide messages.')}</AppText>
-        {!autoAvailable && <Notice>{t('Automatisches Lesen benötigt einen neuen iPhone-Build. 1–30 Sekunden bleiben verfügbar.', 'Automatic reading requires a new iPhone build. 1–30 seconds remain available.')}</Notice>}
-        <TextInput testID="read-seconds" accessibilityLabel={t('Anzeigedauer in Sekunden', 'Display time in seconds')} keyboardType="number-pad" maxLength={2}
-          value={readSeconds ?? String(vault.settings.readSeconds ?? 15)} onChangeText={v => { setReadSeconds(v); setStatus(null); }}
-          style={[layout.input, { color: c.foreground, borderColor: c.input }]} />
+      <ThemeSettings />
+      <SecurityProfileSettings />
+      <TransferSettings section="messages" />
+      <PairingSettings />
+      <Card>
+        <AppText literal variant="label">{t('Sicherheit', 'Security')}</AppText>
+        <Details testID="settings-app-pin" title="App-PIN"><SecuritySettings embedded includePanic={false} /></Details>
+        <Details testID="settings-panic-pin" title={t('Panik-PIN', 'Panic PIN')}><PanicPinSettings embedded /></Details>
+        <Details testID="settings-screen-protection" title={t('Bildschirmschutz', 'Screen protection')}>
+          <CaptureProtectionSettings embedded />
+        </Details>
+        <Details testID="settings-map-preview" title={t('Kartenvorschau', 'Map preview')}>
+          <MapPreviewSettings embedded />
+        </Details>
+        <Details testID="settings-background-access" title={t('Hintergrundfreigabe', 'Background access')}>
+          <BackgroundAccessSettings />
+        </Details>
+        <Details testID="settings-message-display" title={t('Nachrichtenanzeige', 'Message display')}>
+        <ReadingDurationSettings value={seconds} disabled={!!busy} automaticAvailable={autoAvailable} english={en}
+          onChange={value => { setReadSeconds(value); setStatus(null); }} />
+        <AppText literal variant="small">{t('Aus: automatisch. Einmal- und Passwortnachrichten immer antippen; ohne Timer höchstens 15 Sekunden. App-Wechsel und Sperren verbergen Inhalte.',
+          'Off: automatic. Always tap one-time and password messages; up to 15 seconds without a timer. Switching apps or locking hides content.')}</AppText>
+        {!autoAvailable && <Notice>{t('Automatisches Lesen benötigt einen neuen iPhone-Build.', 'Automatic reading requires a new iPhone build.')}</Notice>}
         <Action testID="save-read-seconds" label={t('Anzeigedauer speichern', 'Save display time')} busy={busy === 'read'} disabled={!!busy || !validReadSeconds(seconds) || (seconds === 0 && !autoAvailable)}
           onPress={() => void run('read', async () => { hideRead(); await vault.saveSettings({ readSeconds: seconds }); setReadSeconds(null); },
-            t('Anzeigedauer gespeichert.', 'Display time saved.'), t('Nicht gespeichert. Eine Zahl von 0 bis 30 eingeben und erneut speichern.', 'Not saved. Enter a number from 0 to 30 and save again.'))} />
+            t('Anzeigedauer gespeichert.', 'Display time saved.'), t('Anzeigedauer konnte nicht gespeichert werden. Erneut versuchen.', 'Could not save the display duration. Try again.'))} />
         {statusFor('read')}
-        <AppText literal variant="small" style={{ color: c.mutedForeground }}>{t('Die Anzeige wird durch die App gesteuert. Das ist keine Garantie gegen Bildschirmaufnahmen oder ein kompromittiertes Gerät.',
-          'The display is controlled by the app. This is no guarantee against screen recording or a compromised device.')}</AppText>
+        </Details>
       </Card>
-      <Card><AppText literal variant="label">{t('Alle Daten auf diesem Gerät löschen', 'Delete all data on this device')}</AppText>
+      <Card>
+        <AppText literal variant="label">{t('Anrufe', 'Calls')}</AppText>
+        <LiveCallSettings embedded />
+        <Details testID="settings-diagnostics" title={t('Diagnose', 'Diagnostics')}><CallSDKTestSettings /></Details>
+      </Card>
+      <Card>
+        <AppText literal variant="label">{t('Experimentell', 'Experimental')}</AppText>
+        <WalletSettings />
+        <TransferSettings section="audio" embedded />
+      </Card>
+      <Card><AppText literal variant="label">{t('Gerätedaten löschen', 'Delete device data')}</AppText>
         {confirm ? <>
           <Notice error>{t('App-PIN, alle Kontakte und Nachrichten – auch aus älteren Versionen – werden endgültig gelöscht. Danach müssen alle Personen neu hinzugefügt werden.',
             'App PIN, all contacts and messages – including from older versions – are permanently deleted. Afterwards everyone must be added again.')}</Notice>
@@ -78,5 +110,5 @@ export default function SettingsScreen() {
       </Card>
       <AppText literal variant="small" style={{ color: c.mutedForeground, textAlign: 'center' }}>Qyveil</AppText>
     </ScrollView>
-  </Screen>;
+  </Screen></SettingsTypography>;
 }

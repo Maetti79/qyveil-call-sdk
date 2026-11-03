@@ -1,0 +1,8 @@
+{
+  "NSCameraUsageDescription": "Qyveil verwendet die Kamera zum Scannen von Codes, für Fotos und auf deinen Wunsch für verschlüsselte Videoanrufe.",
+  "NSLocationWhenInUseUsageDescription": "Qyveil verwendet deinen Standort nur auf deinen Wunsch, um ihn als verschlüsselte Nachricht zu teilen. Kein Live-Tracking.",
+  "NSPhotoLibraryUsageDescription": "Wähle ein Bild aus, das Qyveil verkleinert und verschlüsselt an deinen Kontakt sendet.",
+  "NSMicrophoneUsageDescription": "Qyveil verwendet das Mikrofon auf deinen Wunsch für verschlüsselte Audio- und Videoanrufe, Sprachnachrichten oder den Audioempfang verschlüsselter Daten. Sprachaufnahmen werden bis zum Verschlüsseln oder Verwerfen vorübergehend auf dem Gerät gespeichert.",
+  "NSLocalNetworkUsageDescription": "Qyveil überträgt Kopplungspakete und verschlüsselte Nachrichten direkt zwischen nahen iPhones, nur wenn du die Direktübertragung öffnest.",
+  "NSFaceIDUsageDescription": "Qyveil schützt den Nachrichtenspeicher mit der App-PIN. Face ID ersetzt diese PIN nicht."
+}

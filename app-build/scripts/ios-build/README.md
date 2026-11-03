@@ -76,10 +76,14 @@ privately for seven days, not the complete DerivedData directory.
 
 ## Qualification still needed
 
-- First successful complete Apple compilation/linking.
+- Complete unsigned GitHub compilation succeeded, as reported by the owner.
+  Signed installation and device qualification remain separate.
 - Separate signed iPhone build and actual audio/video in both directions.
 - Receiver settings, permissions, output routes, capture/lock/background and TURN.
 - Local-only Phone-to-Phone live calls remain unavailable.
 
 Do not treat an unsigned build as TestFlight delivery or post-quantum
 certification. This pipeline does not address the Replit Publish service error.
+Use the combined device checklist at
+`artifacts/cryptlink/crypto/call-qualification/TESTFLIGHT-CHECKLIST.md` once a
+signed build is available.

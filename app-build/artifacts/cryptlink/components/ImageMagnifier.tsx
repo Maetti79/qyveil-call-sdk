@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, Text, View } from 'react-native';
+import { textStyles } from '@/constants/typography';
+import { Modal, Platform, Pressable, Text, View } from 'react-native';
+import colors from '@/constants/colors';
 import { Feather } from '@expo/vector-icons';
 
 export function MagnifyButton({ english, onPress }: { english: boolean; onPress: () => void }) {
@@ -8,7 +10,7 @@ export function MagnifyButton({ english, onPress }: { english: boolean; onPress:
     onPress={event => { event.stopPropagation(); onPress(); }}
     style={{ position: 'absolute', right: 8, bottom: 8, width: 44, height: 44, borderRadius: 22,
       backgroundColor: '#000c', alignItems: 'center', justifyContent: 'center' }}>
-    <Feather name="zoom-in" size={23} color="#fff" />
+    <Feather name="zoom-in" size={23} color={colors.themes.navy.foreground} />
   </Pressable>;
 }
 
@@ -50,8 +52,8 @@ export function BrowserImageZoom({ base64, english, onClose, onViewed }: { base6
           <Pressable key={icon} accessibilityRole="button" accessibilityLabel={label} onPress={action}
             style={{ minWidth: 44, height: 44, paddingHorizontal: icon === 'x' ? 12 : 0, flexDirection: 'row', gap: 8,
               backgroundColor: icon === 'x' ? '#262626' : 'transparent', borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}>
-            <Feather name={icon} size={24} color="#fff" />
-            {icon === 'x' && <Text style={{ color: '#fff', fontSize: 16, fontWeight: '600' }}>{english ? 'Close' : 'Schließen'}</Text>}
+            <Feather name={icon} size={24} color={colors.themes.navy.foreground} />
+            {icon === 'x' && <Text style={[textStyles.label, { color: colors.themes.navy.foreground }]}>{english ? 'Close' : 'Schließen'}</Text>}
           </Pressable>)}
       </View>
       <div role="img" aria-label={english ? 'Enlarged image. Pinch to zoom; drag to move.' : 'Vergrößertes Bild. Mit zwei Fingern zoomen und zum Verschieben ziehen.'}

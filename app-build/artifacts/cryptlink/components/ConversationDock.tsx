@@ -34,7 +34,7 @@ export function ConversationDock({ children, composer, home = false }: {
           automaticallyAdjustKeyboardInsets={false}
           onContentSizeChange={(_width, nextHeight) => setContentHeight(nextHeight)}
           contentContainerStyle={{
-            paddingHorizontal: 22, paddingTop: 12,
+            paddingHorizontal: 16, paddingTop: 10,
             // NativeTabs already handles its bottom clearance. Only the
             // absolute classic tab bar needs our extra spacer.
             paddingBottom: 12 + (keyboardVisible || nativeGlassTabs ? 0 : insets.bottom + (home && !tabsHidden ? 80 : 0)),

@@ -5,8 +5,10 @@ import { useLanguage } from '@/providers/LanguageProvider';
 import { useColors } from '@/hooks/useColors';
 import { callPreferences } from '@/lib/live-calls/preferences';
 import type { CallPreferences } from '@/lib/live-calls/state';
+import { useSecurityProfile } from '@/lib/security-profile';
 
-export function LiveCallSettings() {
+export function LiveCallSettings({ embedded = false }: { embedded?: boolean }) {
+  const profile = useSecurityProfile();
   const { language } = useLanguage(); const c = useColors();
   const t = (de: string, en: string) => language === 'en' ? en : de;
   const [prefs, setPrefs] = useState<CallPreferences>(callPreferences.current());
@@ -15,10 +17,11 @@ export function LiveCallSettings() {
   useEffect(() => {
     let live = true;
     void callPreferences.load().then(v => { if (live) setPrefs(v); }).catch(() => { if (live) setError(true); });
-    return () => { live = false; };
+    const unsubscribe = callPreferences.subscribe(() => { if (live) setPrefs(callPreferences.current()); });
+    return () => { live = false; unsubscribe(); };
   }, []);
   const change = async (key: keyof CallPreferences, value: boolean) => {
-    if (busy) return;
+    if (busy || !profile.rules.calls) return;
     setBusy(true); setError(false);
     try { await callPreferences.save({ ...prefs, [key]: value }); setPrefs(callPreferences.current()); }
     catch { setError(true); }
@@ -27,17 +30,15 @@ export function LiveCallSettings() {
   const row = (key: keyof CallPreferences, de: string, en: string) =>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <Pressable style={{ flex: 1 }} onPress={() => void change(key, !prefs[key])}><AppText literal>{t(de, en)}</AppText></Pressable>
-      <Switch testID={`call-pref-${key}`} accessibilityLabel={t(de, en)} value={prefs[key]} disabled={busy}
+      <Switch testID={`call-pref-${key}`} accessibilityLabel={t(de, en)} value={profile.rules.calls && prefs[key]} disabled={busy || !profile.rules.calls}
         onValueChange={v => void change(key, v)} trackColor={{ true: c.primary, false: c.secondary }} />
     </View>;
-  return <Card>
-    <AppText literal variant="small" style={{ color: c.primary }}>{t('EXPERIMENTELL', 'EXPERIMENTAL')}</AppText>
-    <AppText literal variant="label">{t('Audio- und Videoanrufe (P2P)', 'Audio and video calls (P2P)')}</AppText>
-    <AppText literal style={{ color: c.mutedForeground }}>{t(
-      'Die erste Version startet Anrufe über Push und verbindet danach direkt (P2P). Reine lokale Anrufe ohne Push werden noch nicht unterstützt. Beide Apps müssen nach dem Öffnen der Push-Mitteilung im Vordergrund sein. Experimentell; keine unabhängig geprüfte Anruf-Zertifizierung.',
-      'The first version starts calls through Push, then connects directly (P2P). Local-only calls without Push are not supported yet. Both apps must be in the foreground after the push is opened. Experimental; not an independently certified call system.')}</AppText>
-    {row('audio', 'Audioanrufe erlauben', 'Allow audio calls')}
-    {row('video', 'Videoanrufe erlauben', 'Allow video calls')}
+  const Container = embedded ? View : Card;
+  return <Container style={{ gap: 12 }}>
+    {!embedded && <AppText literal variant="label">{t('Anrufe', 'Calls')}</AppText>}
+    {!profile.rules.calls && <AppText literal variant="small" style={{ color: c.mutedForeground }}>{t('Im Profil Paranoid nicht verfügbar.', 'Unavailable in the Paranoid profile.')}</AppText>}
+    {row('audio', 'Audioanrufe', 'Audio calls')}
+    {row('video', 'Videoanrufe', 'Video calls')}
     {error && <Notice error>{t('Einstellung konnte nicht gespeichert werden. Erneut versuchen.', 'Setting could not be saved. Try again.')}</Notice>}
-  </Card>;
+  </Container>;
 }

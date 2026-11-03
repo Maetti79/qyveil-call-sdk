@@ -52,8 +52,9 @@ try {
   const self = { postMessage: value => deliver(value), navigator: { locks: { request: async (_key, work) => work() } } };
   const snapshots = new Map();
   const worker = await readFile(path.join(root, 'public/ratchet-wasm/worker.js'), 'utf8');
-  vm.runInNewContext(worker.replace(/^import .*;\r?\n/gm, ''), {
-    self, init: async () => {}, BrowserLab: wasm.BrowserLab,
+  const workerUrl = new URL('../public/ratchet-wasm/worker.js', import.meta.url).href;
+  vm.runInNewContext(worker.replace(/^import .*;\r?\n/gm, '').replace(/\bimport\.meta\.url\b/g, JSON.stringify(workerUrl)), {
+    self, URL, init: async () => {}, BrowserLab: wasm.BrowserLab,
     loadSnapshot: async mode => snapshots.has(mode) ? { snapshot: snapshots.get(mode) } : null,
     saveSnapshot: async (mode, snapshot) => { snapshots.set(mode, snapshot); },
     eraseSnapshot: async mode => { snapshots.delete(mode); },

@@ -1,0 +1,181 @@
+diff --git a/build/src/start/server/DevToolsPlugin.schema.js b/build/src/start/server/DevToolsPlugin.schema.js
+index 54992f4105a342261d0e10ba8852f7b72419ba4b..6bedf78fb775a69b27767c67380984499c7afac7 100644
+--- a/build/src/start/server/DevToolsPlugin.schema.js
++++ b/build/src/start/server/DevToolsPlugin.schema.js
+@@ -23,6 +23,21 @@ function _zod() {
+     };
+     return data;
+ }
++// Qyveil: Zod 3's array.max() still parses every invalid element. Gate the
++// length in a pipeline BEFORE element parsing (GHSA-mrhx-c7xc-m3w5).
++function boundedArray(schema, maximum, minimum = 0) {
++    return _zod().z.unknown().superRefine((value, ctx)=>{
++        if (Array.isArray(value) && value.length > maximum) {
++            ctx.addIssue({
++                code: _zod().z.ZodIssueCode.too_big,
++                type: 'array',
++                maximum,
++                inclusive: true,
++                fatal: true
++            });
++        }
++    }).pipe(_zod().z.array(schema).min(minimum));
++}
+ const CommandParameterSchema = _zod().z.object({
+     name: _zod().z.string().min(1),
+     type: _zod().z.enum([
+@@ -35,15 +50,15 @@ const CommandParameterSchema = _zod().z.object({
+ const CommandSchema = _zod().z.object({
+     name: _zod().z.string().min(1),
+     title: _zod().z.string().min(1),
+-    environments: _zod().z.array(_zod().z.enum([
++    environments: boundedArray(_zod().z.enum([
+         'cli',
+         'mcp'
+-    ])).readonly(),
+-    parameters: _zod().z.array(CommandParameterSchema).optional()
++    ]), 2).readonly(),
++    parameters: boundedArray(CommandParameterSchema, 32).optional()
+ });
+ const CliExtensionsSchema = _zod().z.object({
+     description: _zod().z.string(),
+-    commands: _zod().z.array(CommandSchema).min(1),
++    commands: boundedArray(CommandSchema, 64, 1),
+     entryPoint: _zod().z.string().min(1)
+ });
+ const PluginSchema = _zod().z.object({
+@@ -79,6 +94,6 @@ const DevToolsPluginOutputLinesSchema = _zod().z.union([
+         text: _zod().z.string().optional()
+     })
+ ]);
+-const DevToolsPluginOutputSchema = _zod().z.array(DevToolsPluginOutputLinesSchema);
++const DevToolsPluginOutputSchema = boundedArray(DevToolsPluginOutputLinesSchema, 256);
+ 
+ //# sourceMappingURL=DevToolsPlugin.schema.js.map
+\ No newline at end of file
+diff --git a/build/src/start/server/DevToolsPluginCliExtensionResults.js b/build/src/start/server/DevToolsPluginCliExtensionResults.js
+index 15e81262a7756987084b5241ec4c65b761263e4e..0adcc1b059554f8a6236baeff2c9ed35ba3f0ad0 100644
+--- a/build/src/start/server/DevToolsPluginCliExtensionResults.js
++++ b/build/src/start/server/DevToolsPluginCliExtensionResults.js
+@@ -16,35 +16,52 @@ function _nodebuffer() {
+     return data;
+ }
+ const _DevToolsPluginschema = require("./DevToolsPlugin.schema");
+-// Cap accumulated output at V8's max single-string length to bound heap growth.
+-const MAX_OUTPUT_LENGTH = _nodebuffer().constants.MAX_STRING_LENGTH;
++// Qyveil: bound raw UTF-8 input BEFORE JSON decoding and retained output before
++// accumulation. Reserve the schema's 256th record for a terminal error.
++const MAX_OUTPUT_BYTES = 1024 * 1024;
++const MAX_OUTPUT_RECORDS = 255;
++class OutputLimitError extends Error {}
+ class DevToolsPluginCliExtensionResults {
+     constructor(onOutput){
+         this.onOutput = onOutput;
+         this._output = [];
+-        this._totalLength = 0;
++        this._totalBytes = 0;
+         this._truncated = false;
+     }
+     append(output, level = 'info') {
+         if (this._truncated) return;
+-        if (this._totalLength + output.length > MAX_OUTPUT_LENGTH) {
+-            this._truncated = true;
+-            const message = {
+-                type: 'text',
+-                text: `Output truncated: plugin exceeded V8's max string length (${MAX_OUTPUT_LENGTH} chars). Reduce output, paginate, or write to a file.`,
+-                level: 'error'
+-            };
+-            this._output.push(message);
+-            this.onOutput == null ? void 0 : this.onOutput.call(this, [
+-                message
+-            ]);
++        const remainingBytes = MAX_OUTPUT_BYTES - this._totalBytes;
++        if (output.length > remainingBytes || _nodebuffer().Buffer.byteLength(output, 'utf8') > remainingBytes) {
++            this.truncate();
++            return;
++        }
++        this._totalBytes += _nodebuffer().Buffer.byteLength(output, 'utf8');
++        let results;
++        try {
++            results = this.parseOutputText(output, level);
++        } catch (error) {
++            if (!(error instanceof OutputLimitError)) throw error;
++            this.truncate();
++            return;
++        }
++        if (results.length > MAX_OUTPUT_RECORDS - this._output.length) {
++            this.truncate();
+             return;
+         }
+-        this._totalLength += output.length;
+-        const results = this.parseOutputText(output, level);
+         this._output.push(...results);
+         this.onOutput == null ? void 0 : this.onOutput.call(this, results);
+     }
++    truncate() {
++        if (this._truncated) return;
++        this._truncated = true;
++        const message = {
++            type: 'text',
++            text: `Output truncated: plugin exceeded the command output budget (${MAX_OUTPUT_BYTES} UTF-8 bytes or ${MAX_OUTPUT_RECORDS} records). Reduce output, paginate, or write to a file.`,
++            level: 'error'
++        };
++        this._output.push(message);
++        this.onOutput == null ? void 0 : this.onOutput.call(this, [message]);
++    }
+     isTruncated() {
+         return this._truncated;
+     }
+@@ -56,6 +73,9 @@ class DevToolsPluginCliExtensionResults {
+         return this._output;
+     }
+     parseOutputText(txt, level = 'info') {
++        if (txt.length > MAX_OUTPUT_BYTES || _nodebuffer().Buffer.byteLength(txt, 'utf8') > MAX_OUTPUT_BYTES) {
++            throw new OutputLimitError('Plugin output exceeds the UTF-8 byte budget');
++        }
+         // Validate against schema
+         try {
+             const result = _DevToolsPluginschema.DevToolsPluginOutputSchema.safeParse(JSON.parse(txt));
+@@ -71,16 +91,24 @@ class DevToolsPluginCliExtensionResults {
+             return result.data;
+         } catch  {
+             // Not JSON, treat as plain text
+-            const lines = txt.split('\n');
++            // Avoid a potentially huge split array (even all-empty lines).
++            // Allocate at most the record budget, preserving nonempty lines.
+             const results = [];
+-            for (const line of lines){
+-                if (line) {
++            let start = 0;
++            while(start < txt.length){
++                const newline = txt.indexOf('\n', start);
++                const end = newline === -1 ? txt.length : newline;
++                if (end > start) {
++                    if (results.length >= MAX_OUTPUT_RECORDS) {
++                        throw new OutputLimitError('Plugin output exceeds the record budget');
++                    }
+                     results.push({
+                         type: 'text',
+-                        text: line,
++                        text: txt.slice(start, end),
+                         level
+                     });
+                 }
++                start = end + 1;
+             }
+             return results;
+         }
+diff --git a/build/src/start/server/MCPDevToolsPluginCLIExtensions.js b/build/src/start/server/MCPDevToolsPluginCLIExtensions.js
+index 0c283ef58c90a48e19b83c0ed40779fc1cbe0a51..f7cb8d88644358f1a9b68002fcff28316a0f8688 100644
+--- a/build/src/start/server/MCPDevToolsPluginCLIExtensions.js
++++ b/build/src/start/server/MCPDevToolsPluginCLIExtensions.js
+@@ -56,6 +56,9 @@ async function addMcpCapabilities(mcpServer, devServerManager) {
+                         throw new Error(`Invalid output from CLI command: ${parsedResults.error.issues.map((issue)=>issue.message).join(', ')}`);
+                     }
+                     return {
++                        // Preserve terminal budget failures as MCP errors, not
++                        // successful tool responses containing an error string.
++                        isError: parsedResults.data.some((line)=>line.type === 'text' && line.level === 'error'),
+                         content: parsedResults.data.map((line)=>{
+                             const { type } = line;
+                             if (type === 'text') {

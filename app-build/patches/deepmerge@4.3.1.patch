@@ -1,0 +1,58 @@
+diff --git a/index.js b/index.js
+--- a/index.js
++++ b/index.js
+@@ -54,11 +54,15 @@ function propertyIsUnsafe(target, key) {
+ function mergeObject(target, source, options) {
+ 	var destination = {}
+ 	if (options.isMergeableObject(target)) {
+ 		getKeys(target).forEach(function(key) {
++			// Never invoke destination's __proto__ setter or copy these chain keys.
++			if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
++				return
++			}
+ 			destination[key] = cloneUnlessOtherwiseSpecified(target[key], options)
+ 		})
+ 	}
+ 	getKeys(source).forEach(function(key) {
+-		if (propertyIsUnsafe(target, key)) {
++		if (key === '__proto__' || key === 'constructor' || key === 'prototype' || propertyIsUnsafe(target, key)) {
+ 			return
+ 		}
+diff --git a/dist/cjs.js b/dist/cjs.js
+--- a/dist/cjs.js
++++ b/dist/cjs.js
+@@ -79,11 +79,14 @@ function propertyIsUnsafe(target, key) {
+ function mergeObject(target, source, options) {
+ 	var destination = {};
+ 	if (options.isMergeableObject(target)) {
+ 		getKeys(target).forEach(function(key) {
++			if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
++				return
++			}
+ 			destination[key] = cloneUnlessOtherwiseSpecified(target[key], options);
+ 		});
+ 	}
+ 	getKeys(source).forEach(function(key) {
+-		if (propertyIsUnsafe(target, key)) {
++		if (key === '__proto__' || key === 'constructor' || key === 'prototype' || propertyIsUnsafe(target, key)) {
+ 			return
+ 		}
+diff --git a/dist/umd.js b/dist/umd.js
+--- a/dist/umd.js
++++ b/dist/umd.js
+@@ -83,11 +83,14 @@ function propertyIsUnsafe(target, key) {
+ 	function mergeObject(target, source, options) {
+ 		var destination = {};
+ 		if (options.isMergeableObject(target)) {
+ 			getKeys(target).forEach(function(key) {
++				if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
++					return
++				}
+ 				destination[key] = cloneUnlessOtherwiseSpecified(target[key], options);
+ 			});
+ 		}
+ 		getKeys(source).forEach(function(key) {
+-			if (propertyIsUnsafe(target, key)) {
++			if (key === '__proto__' || key === 'constructor' || key === 'prototype' || propertyIsUnsafe(target, key)) {
+ 				return
+ 			}

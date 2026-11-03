@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import { Platform } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Appearance, Platform } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
@@ -18,16 +18,18 @@ import { StatusBar } from 'expo-status-bar';
 import { VaultProvider } from '@/providers/VaultProvider';
 import { AppLockProvider } from '@/providers/AppLockProvider';
 // Development opens the app; published browser visitors keep the public site.
-if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location.pathname === '/') {
-  window.location.replace(`${__DEV__ ? '/ratchet' : '/website'}${window.location.search}${window.location.hash}`);
+if (Platform.OS === 'web' && !__DEV__ && typeof window !== 'undefined' && window.location.pathname === '/') {
+  window.location.replace(`/website${window.location.search}${window.location.hash}`);
 }
 import { LanguageProvider } from '@/providers/LanguageProvider';
 import { useScreenCaptureProtection } from '@/hooks/useScreenCaptureProtection';
 import { ScreenCaptureGate } from '@/components/ScreenCaptureGate';
-import { useColors } from '@/hooks/useColors';
+import { useColors, useThemeName } from '@/hooks/useColors';
+import { isThemeLoaded, loadTheme } from '@/lib/theme-store';
 import { TransportInboxBridge } from '@/components/TransportInboxBridge';
 import { LiveCallHost } from '@/components/LiveCallHost';
 import { AutomaticPushSetup } from '@/components/AutomaticPushSetup';
+import { AutomaticPullSetup } from '@/components/AutomaticPullSetup';
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
@@ -40,6 +42,7 @@ function RootLayoutNav() {
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="connect" />
+      <Stack.Screen name="wallet-manage" />
       <Stack.Screen name="scan" />
       <Stack.Screen name="ratchet-lab" options={{ gestureEnabled: false }} />
       <Stack.Screen name="ratchet" options={{ gestureEnabled: false }} />
@@ -60,13 +63,25 @@ export default function RootLayout() {
     Inter_700Bold,
   });
 
+  const [themeReady, setThemeReady] = useState(isThemeLoaded());
+  useEffect(() => { void loadTheme().finally(() => setThemeReady(true)); }, []);
+  const theme = useThemeName();
+  const barStyle = theme === 'sand' ? 'dark' : 'light';
+  // Visual app-local override: native keyboards, menus and tab materials
+  // must follow the selected design rather than the phone's appearance.
   useEffect(() => {
-    if (fontsLoaded || fontError) {
+    if (Platform.OS === 'ios' && themeReady) {
+      Appearance.setColorScheme(theme === 'sand' ? 'light' : 'dark');
+    }
+  }, [theme, themeReady]);
+
+  useEffect(() => {
+    if ((fontsLoaded || fontError) && themeReady) {
       SplashScreen.hideAsync();
     }
-  }, [fontsLoaded, fontError]);
+  }, [fontsLoaded, fontError, themeReady]);
 
-  if (!fontsLoaded && !fontError) return null;
+  if ((!fontsLoaded && !fontError) || !themeReady) return null;
 
   if (isQrLab) {
     // Isolated lab: no lock, vault, language or storage providers.
@@ -87,9 +102,10 @@ export default function RootLayout() {
           <GestureHandlerRootView>
             <KeyboardProvider>
               <AppLockProvider><VaultProvider>
-                <StatusBar style="light" />
+                <StatusBar style={barStyle} />
                 <TransportInboxBridge />
                 <AutomaticPushSetup />
+                <AutomaticPullSetup />
                 <RootLayoutNav />
                 <LiveCallHost />
               </VaultProvider></AppLockProvider>

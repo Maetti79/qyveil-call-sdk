@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { textStyles } from '@/constants/typography';
 import { AppState, PixelRatio, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -23,13 +24,13 @@ function Btn({ icon, label, onPress, disabled, danger, id }: {
   return <Pressable testID={id} accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress}
     style={({ pressed }) => [s.btn, { borderColor: danger ? c.destructive : c.border, backgroundColor: c.secondary, opacity: disabled ? .4 : pressed ? .7 : 1 }]}>
     <Feather name={icon} size={15} color={danger ? c.destructive : c.primary} />
-    <Text style={{ color: danger ? c.destructive : c.foreground, fontWeight: '600', fontSize: 13, flexShrink: 1 }}>{label}</Text>
+    <Text style={[textStyles.small, { color: danger ? c.destructive : c.foreground, fontWeight: '600', flexShrink: 1 }]}>{label}</Text>
   </Pressable>;
 }
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   const c = useColors();
   return <View style={[s.card, { backgroundColor: c.card, borderColor: c.border }]}>
-    <Text accessibilityRole="header" style={{ color: c.foreground, fontSize: 17, fontWeight: '700' }}>{title}</Text>
+    <Text accessibilityRole="header" style={[textStyles.label, { color: c.foreground }]}>{title}</Text>
     {children}
   </View>;
 }
@@ -136,22 +137,22 @@ export function MultipartQrLab() {
   const total = live?.frames.length ?? 0;
   const safeIdx = Math.min(idx, Math.max(0, total - 1));
 
-  const muted = { color: c.mutedForeground, fontSize: 13, lineHeight: 19 } as const;
-  const mono = { color: c.foreground, fontSize: 12, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' } as const;
+  const muted = { ...textStyles.small, color: c.mutedForeground };
+  const mono = { ...textStyles.small, color: c.foreground, fontFamily: textStyles.label.fontFamily };
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: c.background }} keyboardShouldPersistTaps="handled"
       contentContainerStyle={{ padding: 16, gap: 14, paddingTop: insets.top + (Platform.OS === 'web' ? 67 : 12), paddingBottom: insets.bottom + (Platform.OS === 'web' ? 34 : 24) }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Text style={{ flex: 1, color: c.primary, fontSize: 11, letterSpacing: 1.2 }}>{t('TECHNISCHES LABOR', 'TECHNICAL LAB')}</Text>
+        <Text style={[textStyles.small, { flex: 1, color: c.primary }]}>{t('TECHNISCHES LABOR', 'TECHNICAL LAB')}</Text>
         <Btn id="qr-lab-lang" icon="globe" label={lang === 'de' ? 'EN' : 'DE'} onPress={() => setLang(l => (l === 'de' ? 'en' : 'de'))} />
       </View>
-      <Text accessibilityRole="header" style={{ color: c.foreground, fontSize: 24, fontWeight: '700', lineHeight: 30 }}>
+      <Text accessibilityRole="header" style={[textStyles.title, { color: c.foreground }]}>
         {t('Mehrteilige QR-Qualifikation', 'Multipart QR qualification')}
       </Text>
       <View style={[s.notice, { backgroundColor: c.dangerSurface }]}>
         <Feather name="alert-triangle" size={15} color={c.destructive} style={{ marginTop: 2 }} />
-        <Text style={{ flex: 1, color: c.destructive, fontSize: 13, lineHeight: 19 }}>
+        <Text style={[textStyles.small, { flex: 1, color: c.destructive }]}>
           {t('Nur synthetische Testdaten. Keine Kontakte, Tresore oder Schlüssel. Noch keine iPhone-Qualifikation. Keine Verbindung, keine Entschlüsselung.',
             'Synthetic test data only. No contacts, vaults or keys. No iPhone qualification yet. Nothing is connected or decrypted.')}
         </Text>
@@ -168,7 +169,7 @@ export function MultipartQrLab() {
                 style={[s.fix, { borderColor: on ? c.primary : c.border, backgroundColor: on ? c.secondary : 'transparent' }]}>
                 <Feather name={on ? 'check-circle' : 'circle'} size={16} color={on ? c.primary : c.mutedForeground} />
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: c.foreground, fontSize: 14, fontWeight: '600' }}>{f.label}</Text>
+                  <Text style={[textStyles.label, { color: c.foreground }]}>{f.label}</Text>
                   <Text style={muted}>{`${f.kind} · ${f.size} B`}</Text>
                 </View>
               </Pressable>
@@ -194,7 +195,7 @@ export function MultipartQrLab() {
                   accessibilityLabel={t(`Teil ${i + 1} wählen`, `Select part ${i + 1}`)} accessibilityState={{ selected: i === safeIdx }}
                   onPress={() => setIdx(i)}
                   style={[s.part, { borderColor: i === safeIdx ? c.primary : c.border, backgroundColor: i === safeIdx ? c.primary : c.secondary }]}>
-                  <Text style={{ color: i === safeIdx ? c.primaryForeground : c.foreground, fontWeight: '600', fontSize: 13 }}>{i + 1}</Text>
+                  <Text style={[textStyles.small, { color: i === safeIdx ? c.primaryForeground : c.foreground, fontWeight: '600' }]}>{i + 1}</Text>
                 </Pressable>
               ))}
             </View>
@@ -223,7 +224,7 @@ export function MultipartQrLab() {
         {!!error && (
           <View testID="qr-lab-error" accessibilityLiveRegion="polite" style={[s.notice, { backgroundColor: c.dangerSurface }]}>
             <Feather name="alert-circle" size={15} color={c.destructive} style={{ marginTop: 2 }} />
-            <Text style={{ flex: 1, color: c.destructive, fontSize: 13, lineHeight: 19 }}>{error}</Text>
+            <Text style={[textStyles.small, { flex: 1, color: c.destructive }]}>{error}</Text>
           </View>
         )}
         {lastState === 'duplicate' && <Text style={muted}>{t('Wiederholung erkannt, ignoriert.', 'Repeat recognized, ignored.')}</Text>}
@@ -245,7 +246,7 @@ export function MultipartQrLab() {
         {!statuses.length && !result && <Text style={muted}>{t('Noch keine Teile empfangen.', 'No parts received yet.')}</Text>}
         {result && (
           <View testID="qr-lab-complete" style={[s.fix, { borderColor: c.primary, flexDirection: 'column', alignItems: 'stretch', gap: 4 }]}>
-            <Text style={{ color: c.primary, fontWeight: '700', fontSize: 14 }}>{t('Vollständig empfangen', 'Completely received')}</Text>
+            <Text style={[textStyles.label, { color: c.primary }]}>{t('Vollständig empfangen', 'Completely received')}</Text>
             <Text style={mono}>{`${result.kind} · ID ${result.id}\nsize ${result.size} B\ndigest ${result.digest}`}</Text>
             <Text style={muted}>{t('Nur Größe und Prüfsumme. Nicht verbunden, nicht entschlüsselt.', 'Size and digest only. Not connected, not decrypted.')}</Text>
           </View>

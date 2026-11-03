@@ -1,16 +1,16 @@
 {
   "compiler": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
   "files": {
-    "ios-arm64/libqyveil_olm_qualification.a": "ef920cbcaaa46165b51b13c2b9afaa7142a37c8a0d34f2dac7fb862920b5405d",
-    "ios-arm64-simulator/libqyveil_olm_qualification.a": "25643c03b8ce715c722437126902298ffe21ea8ffc95da532244b9cf73190eac"
+    "ios-arm64/libqyveil_olm_qualification.a": "0fcddf28cb3a4e18b988575f32b7aef6a54c12204fdaa6fc1fd9fff74e3f3afb",
+    "ios-arm64-simulator/libqyveil_olm_qualification.a": "68ac42f4dd758a20c9b78901c2f70f967d9b496040f12ff5d0459cb97b7352f4"
   },
   "object_counts": {
     "ios-arm64": 729,
     "ios-arm64-simulator": 729
   },
   "source_sha256": {
-    "Cargo.toml": "ddd2d5c0acc326cf95174cebbeea03d0d1e53f7dfc9ba3fadb959857785f9247",
-    "Cargo.lock": "23ac0ca6ca8c7b378be2f0a8e5dbb32269dcfaf891cd2d1d8825816c1445e3d4",
+    "Cargo.toml": "f1e87577d01a0339bb299220d6cb9057538cdcd2f6f50cedeae0eef5a7bf719b",
+    "Cargo.lock": "549672cb98d29d1dcc51cf836f8eeb1411b4e711f664b8003eec074170b04407",
     "src/archive_crypto.rs": "a5c8b4c0a0e692b703e0352b04a5fb1a8b3b8596372e4c809d777e589ff13603",
     "src/bridge.rs": "5c42f00f71744bbc312a1256c2a8bda28a01e731fe75256f28a34aabe8a67696",
     "src/lab.rs": "a013e9d6e41fa7abb7a95b99f2d8ec65d6e4e85ab11893f1626fd715e4ab3bb6",
@@ -18,12 +18,16 @@
     "src/lab_tests.rs": "48969c669f0bdcb830da628c7b24763f93a2555f235ef051e88951c64b14336c",
     "src/lib.rs": "2dd676f35b6e78afb65503efb5fd165f4f97efb6f49484e114a094928bd26955",
     "src/pin_wrap.rs": "3d137b87df42235941aca9a16672a247db7d2aa1e55c2f4dcce1a211fa0d3557",
-    "src/pq.rs": "29e57c03897a0397ab308287e1dfe20b292c026c25beb8bbd5c350f4d0ca797b",
+    "src/pq.rs": "1e6fdc2451328e33e8a3149a095c9e04d70f32059fac1ac8064c2745099c978b",
+    "src/pq_file_tests.rs": "0d8c5f8cb9675bdf62e067f976718a93b1b64cc85c5fcdfc9556b8caf82aa7fa",
     "src/pq_inspection_tests.rs": "088bbcdd83d8310b5bc3d134beb8d34b3a5fcfd3763ab7f94f497ec37ad141ea",
+    "src/pq_notes.rs": "e7991ee2a4ca633d4c053771bccd568c1094b72ffc3c439628ed5a5039fc62c6",
     "src/pq_padding_tests.rs": "c79658574de202e736992686ab35eb5be9b1ddcf0283f566315b11bf391deeb7",
+    "src/pq_renewal.rs": "14a1d58c9c1682de01c15cbffa875afdd09d055076d389e1ebd379385d9bfe98",
+    "src/pq_renewal_tests.rs": "1158c2b2c769e785624bd12208fcd9439a5a4b344e28a2f57e34cc9cb1625fbd",
     "src/pq_review_tests.rs": "8f09c6ba58a7e93cf31b089bea4faed94758820c3a195dc554c069262c4764f7",
     "src/pq_storage.rs": "91763d17bcbfee5b67ccaa6985c167336ca51875fbbcee097a633df72f531473",
-    "src/pq_tests.rs": "19de394a1c7035ec3e05a6f6dd39ef20ee1e29b97af71e5ac88bec9a0875e161",
+    "src/pq_tests.rs": "696a86aeeb0f95db674bff70e2abb4298ac03413c30c941c1efc8080bd8d043f",
     "src/pq_transport_tests.rs": "3be9485a0d7383a54cfc4ef8883157b7f2c97073fb9c0c32851f452e7d0299e2",
     "src/transport_control.rs": "06eaaa9d56875eb75da3a20f1760f65004b54417d55461646b17aea4de40d377",
     "src/vault.rs": "a8f2ff653c5fddb38eb3300a6efba029366dcef3ec33809a20cf5fb672a385d2",
@@ -31,7 +35,7 @@
     "src/web_lab.rs": "edf5da22c49826c94225a94df7423a1b3dff8d7a9dc8fef0efc405b9ea86e2f0"
   },
   "dependency_patch_sha256": {
-    "README.md": "60942eed8b7ea1bc4e22c3b1816dbd2f92dcba0c7042a3ea687dfdb870bd357d",
+    "README.md": "71687e303c2241670a8e5bdbc8df951239b21c749b4526e9f809dfc8bd2127a7",
     "askama_derive-0.13.1/.cargo_vcs_info.json": "afe7ca0d7f5c57e052aaf72bf0a0797594a2e964264400116d0e682517bb2239",
     "askama_derive-0.13.1/.rustfmt.toml": "a3754a3582a6ab4247c2ace9f9686f8757f94691b01e86f340234c4c18073a1b",
     "askama_derive-0.13.1/Cargo.toml": "84b00ec2d5b4dc8ac4c7a323725951a16ec5c628758fa644ae29a76e839f3d8a",

@@ -15,7 +15,7 @@ export function MovedNotice({ kind }: { kind: 'message' | 'chat' | 'contact' }) 
       : 'Gespräche aus der älteren Version wurden eingestellt. Nichts wurde gelöscht. Zum Weiterschreiben die Person treffen und gegenseitig die Codes scannen.');
   return <Screen title="Qyveil" literalTitle back>
     <View style={[layout.page, { paddingTop: 12 }]}>
-      <AppText literal variant="title" style={{ fontSize: 24, lineHeight: 31 }}>{en ? 'This moved' : 'Das ist umgezogen'}</AppText>
+      <AppText literal variant="title">{en ? 'This moved' : 'Das ist umgezogen'}</AppText>
       <AppText literal style={{ color: c.mutedForeground }}>{body}</AppText>
       <Notice>{en ? 'Links from older versions can never add someone. Contacts are only added by scanning directly from the other person’s phone.'
         : 'Links aus älteren Versionen fügen nie jemanden hinzu. Kontakte werden nur per Scan direkt vom Telefon der anderen Person hinzugefügt.'}</Notice>

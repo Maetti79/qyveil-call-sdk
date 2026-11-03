@@ -119,6 +119,23 @@ export class TransportClient {
       throw new Error('Invalid transfer response');
     return session;
   }
+  async ring(peer: string, call: {callId: string; mode: 'audio'|'video'; expires: number}): Promise<void> {
+    if (!ADDRESS_PATTERN.test(peer) || peer === this.identity.address) throw new Error('Invalid peer');
+    const result = await this.request('/calls', {peer,...call});
+    if (result.callId !== call.callId || result.ringAccepted !== true || result.deliveryConfirmed !== false)
+      throw new Error('Invalid call response');
+  }
+  async endCall(id: string): Promise<void> {
+    if (!/^[a-f0-9]{32}$/.test(id)) throw new Error('Invalid call');
+    const result = await this.request(`/calls/${id}/end`);
+    if (result.ended !== true) throw new Error('Call end not confirmed');
+  }
+  async callStatus(id: string): Promise<boolean> {
+    if (!/^[a-f0-9]{32}$/.test(id)) throw new Error('Invalid call');
+    const result = await this.request(`/calls/${id}/status`);
+    if (result.callId !== id || typeof result.pending !== 'boolean') throw new Error('Invalid call status');
+    return result.pending;
+  }
   async pending(): Promise<TransportSession[]> {
     const result = await this.request('/transfers/pending');
     if (!Array.isArray(result.sessions) || result.sessions.length > 32) throw new Error('Invalid pending sessions');

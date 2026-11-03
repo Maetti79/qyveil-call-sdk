@@ -5,6 +5,56 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type RendezvousPrototypeRequestAction = typeof RendezvousPrototypeRequestAction[keyof typeof RendezvousPrototypeRequestAction];
+
+
+export const RendezvousPrototypeRequestAction = {
+  create: 'create',
+  join: 'join',
+  poll: 'poll',
+  commit: 'commit',
+  reveal: 'reveal',
+  payload: 'payload',
+  attempt: 'attempt',
+  cancel: 'cancel',
+} as const;
+
+export type RendezvousPrototypeRequestMode = typeof RendezvousPrototypeRequestMode[keyof typeof RendezvousPrototypeRequestMode];
+
+
+export const RendezvousPrototypeRequestMode = {
+  'contacts-v1': 'contacts-v1',
+} as const;
+
+export interface RendezvousPrototypeRequest {
+  action: RendezvousPrototypeRequestAction;
+  mode?: RendezvousPrototypeRequestMode;
+  /**
+     * @maxLength 50000
+     * @pattern ^[a-f0-9]+$
+     */
+  payload?: string;
+  /** @pattern ^[0-9ABCDEFGHJKLMNPRTUVWXY]{12}$ */
+  code?: string;
+  /** @pattern ^[a-f0-9]{32}$ */
+  id?: string;
+  /** @pattern ^[a-f0-9]{64}$ */
+  token?: string;
+  /** @pattern ^[a-f0-9]{96}$ */
+  commitment?: string;
+  /** @pattern ^[a-f0-9]{64}$ */
+  publicKey?: string;
+  /** @pattern ^[a-f0-9]{64}$ */
+  nonce?: string;
+  /**
+     * @minimum 1
+     * @maximum 3
+     */
+  attempt?: number;
+  /** @pattern ^[a-f0-9]{96}$ */
+  confirmation?: string;
+}
+
 export interface TransportRoutingRecord {
   /** @pattern ^[a-f0-9]{64}$ */
   slot: string;
@@ -49,6 +99,10 @@ export interface TransportSubscription {
      * @maxLength 200
      */
   token?: string;
+  /** @pattern ^[a-f0-9]{64,200}$ */
+  voipToken?: string;
+  callAudio?: boolean;
+  callVideo?: boolean;
   environment?: TransportSubscriptionEnvironment;
   /** @maxLength 2048 */
   endpoint?: string;
@@ -56,6 +110,23 @@ export interface TransportSubscription {
   p256dh?: string;
   /** @maxLength 64 */
   auth?: string;
+}
+
+export type TransportCallRequestMode = typeof TransportCallRequestMode[keyof typeof TransportCallRequestMode];
+
+
+export const TransportCallRequestMode = {
+  audio: 'audio',
+  video: 'video',
+} as const;
+
+export interface TransportCallRequest {
+  /** @pattern ^[a-f0-9]{64}$ */
+  peer: string;
+  /** @pattern ^[a-f0-9]{32}$ */
+  callId: string;
+  mode: TransportCallRequestMode;
+  expires: number;
 }
 
 export interface TransportPermission {

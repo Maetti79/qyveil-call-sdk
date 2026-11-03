@@ -44,12 +44,14 @@ export function assertEncoded(value: unknown, bytes: number): asserts value is s
 
 /** Only this protocol's exact routes can be signed. No query, redirect or alias. */
 export function assertRequestTarget(method: string, path: string): void {
+  if (/[\u0000-\u0020\u007f]/.test(path)) throw new Error('Invalid transport request target');
   const relative = path.startsWith(TRANSPORT_PREFIX) ? path.slice(TRANSPORT_PREFIX.length) : '';
   const valid = method === 'WSS' ? path === SIGNALING_PATH
     : method === 'PUT' ? ['/devices/push-subscription', '/contacts/permission'].includes(relative)
     : method === 'POST' && (
-      ['/devices/register', '/devices/revoke', '/devices/push-test', '/contacts/rendezvous', '/transfers', '/transfers/pending'].includes(relative)
-      || /^\/transfers\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\/(?:ready|complete|cancel)$/.test(relative));
+      ['/devices/register', '/devices/revoke', '/devices/push-test', '/contacts/rendezvous', '/transfers', '/transfers/pending', '/calls'].includes(relative)
+      || /^\/transfers\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\/(?:ready|complete|cancel)$/.test(relative)
+      || /^\/calls\/[a-f0-9]{32}\/(?:status|end)$/.test(relative));
   if (!valid) throw new Error('Invalid transport request target');
 }
 

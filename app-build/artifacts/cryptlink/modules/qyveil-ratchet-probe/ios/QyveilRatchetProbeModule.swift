@@ -8,6 +8,7 @@ public class QyveilRatchetProbeModule: Module {
     public func definition() -> ModuleDefinition {
         Name("QyveilRatchetProbe")
         OnCreate {
+            QyveilAppIcon.shared.start()
             self.mediaObserver = NotificationCenter.default.addObserver(forName: Notification.Name("QyveilCompleteMedia"), object: nil, queue: nil) { [weak self] note in
                 guard Thread.isMainThread, let self,
                       let id = note.userInfo?["connection"] as? String,
@@ -17,10 +18,52 @@ public class QyveilRatchetProbeModule: Module {
             }
         }
         Function("mediaViewVersion") { 1 }
+        // Style only: stores the visual theme name for native screens.
+        Function("setStyleTheme") { (name: String) in WalletStyle.setTheme(name) }
+        AsyncFunction("syncAppIcon") { (name: String, promise: Promise) in
+            QyveilAppIcon.shared.sync(name) { error in
+                if error != nil {
+                    promise.reject("APP_ICON_CHANGE_FAILED", "The app icon could not be changed.")
+                } else {
+                    promise.resolve(true)
+                }
+            }
+        }
         Function("labVersion") { 2 }
         Function("ratchetVersion") { 3 }
         Function("pinStorageVersion") { 4 }
         Function("panicPinVersion") { 1 }
+        Function("walletSecurityVersion") { 1 }
+        Function("walletCustodyVersion") { 3 }
+        Function("walletMainnetVersion") { 1 }
+        Function("walletPaymentVersion") { 1 }
+        Function("walletChatVersion") { 1 }
+        AsyncFunction("walletChatScope") { (connection: String?, network: String) in
+            try self.messages.setWalletChatScope(connection: connection, network: network)
+        }.runOnQueue(.main)
+        AsyncFunction("walletChatAuthorize") { (request: String, english: Bool, promise: Promise) in
+            self.messages.authorizeNativeChatOffer(request, english: english, promise: promise)
+        }.runOnQueue(.main)
+        AsyncFunction("walletChatAccept") { (request: String, english: Bool, promise: Promise) in
+            self.messages.acceptNativeChatOffer(request, english: english, promise: promise)
+        }.runOnQueue(.main)
+        AsyncFunction("walletChatPay") { (request: String, english: Bool, promise: Promise) in
+            self.messages.payNativeChatRequest(request, english: english, promise: promise)
+        }.runOnQueue(.main)
+        AsyncFunction("walletChatCancel") { (connection: String, id: String) in
+            self.messages.cancelWalletChatOffer(connection: connection, id: id)
+        }.runOnQueue(.main)
+        AsyncFunction("walletExecutePayment") { (request: String, english: Bool, promise: Promise) in
+            self.messages.executeNativeWalletPayment(request, english: english, promise: promise)
+        }.runOnQueue(.main)
+        AsyncFunction("walletOpenNative") { (mode: String, network: String, english: Bool, promise: Promise) in
+            self.messages.openNativeWallet(mode: mode, network: network, english: english, promise: promise)
+        }.runOnQueue(.main)
+        AsyncFunction("walletReadAccess") { self.messages.walletReadAccess() }.runOnQueue(.main)
+        AsyncFunction("walletCancelAuthorization") { self.messages.cancelWalletAuthorization() }.runOnQueue(.main)
+        AsyncFunction("walletAuthorizeIntent") { (request: String, pin: String, promise: Promise) in
+            self.messages.authorizeWalletIntent(request, pin: pin, promise: promise)
+        }.runOnQueue(.main)
         AsyncFunction("panicPinEnabled") { try PanicPIN.record() != nil }.runOnQueue(.main)
         AsyncFunction("panicLogin") { (pin: String, english: Bool, promise: Promise) in
             self.messages.unlockKeys(pin: pin, requireExisting: true, panicLogin: true, english: english, promise: promise)

@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { AppState, Platform } from 'react-native';
+import { AppState, Platform, Pressable, View } from 'react-native';
+import { ThemedLogo } from '@/components/ThemedLogo';
+import { LoginBackground } from './LoginBackground';
 import { TextInput } from './LocalizedTextInput';
 import { KeyboardAwareScrollViewCompat as ScrollView } from './KeyboardAwareScrollViewCompat';
 import { AppText, Action, Card, Notice, Screen, layout } from './ui';
@@ -29,11 +31,15 @@ export function LockScreen({ loading, setup, busy, storageError, blockedUntil, u
     catch (e) { setError(e instanceof Error ? e.message : 'Die Aktion ist fehlgeschlagen.'); }
     finally { setPin(''); setConfirmation(''); }
   };
-  return <Screen title="CryptLink"><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={layout.page}>
-    <AppText variant="small" style={{ color: c.primary }}>PRIVAT. AUF DEINEM GERÄT.</AppText>
-    <AppText variant="title" numberOfLines={!loading && !setup ? 1 : undefined}
+  return <Screen material background={<LoginBackground />}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={layout.page}>
+    <View style={{ alignItems: 'center', paddingTop: 32, paddingBottom: 24 }}>
+      <ThemedLogo size={128} variant="login" />
+    </View>
+    <AppText variant="title" style={{ textAlign: 'center' }} numberOfLines={!loading && !setup ? 1 : undefined}
       adjustsFontSizeToFit={!loading && !setup}>{loading ? 'Speicher öffnen …' : setup ? 'Deine PIN.\nDein Zugang.' : 'Willkommen zurück.'}</AppText>
-    <AppText style={{ color: c.mutedForeground }}>{setup ? 'Lege eine achtstellige PIN fest. Sie schützt den Zugang zu deinen Verbindungen und Nachrichten.' : 'Entsperre CryptLink, um deine Nachrichten zu öffnen.'}</AppText>
+    <AppText literal style={{ color: c.mutedForeground, textAlign: 'center' }}>{setup
+      ? language === 'en' ? 'Choose an eight-digit PIN.' : 'Lege eine achtstellige PIN fest.'
+      : language === 'en' ? 'Enter your PIN.' : 'Gib deine PIN ein.'}</AppText>
     {storageError && <Notice error>{storageError}</Notice>}
     {Platform.OS === 'ios' && <Notice>{language === 'en'
       ? 'An iPhone device passcode is required in addition to your app PIN. If you remove the device passcode or lose this device, protected messages cannot be recovered.'
@@ -57,6 +63,10 @@ export function LockScreen({ loading, setup, busy, storageError, blockedUntil, u
       <Notice error>Alle lokalen Kontakte, Schlüssel und Nachrichten einschließlich alter Archive werden unwiderruflich gelöscht. Alte Nachrichtenlinks sind danach nicht mehr lesbar.</Notice>
       <Action label="Alle lokalen Daten endgültig löschen" danger busy={busy} onPress={() => void run(reset)} />
       <Action label="Abbrechen" secondary disabled={busy} onPress={() => setResetStep(false)} />
-    </Card> : <Action label="PIN vergessen?" secondary disabled={busy} onPress={() => setResetStep(true)} />)}
+    </Card> : <Pressable testID="forgot-pin" accessibilityRole="button" accessibilityLabel={language === 'en' ? 'Forgot PIN?' : 'PIN vergessen?'}
+      accessibilityState={{ disabled: busy }} disabled={busy} onPress={() => setResetStep(true)}
+      style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', alignItems: 'center', opacity: busy ? 0.4 : pressed ? 0.7 : 1 })}>
+      <AppText literal style={{ color: c.primary, textDecorationLine: 'underline', textAlign: 'center' }}>{language === 'en' ? 'Forgot PIN?' : 'PIN vergessen?'}</AppText>
+    </Pressable>)}
   </ScrollView></Screen>;
 }

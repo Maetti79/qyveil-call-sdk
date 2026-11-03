@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "license": "MIT",
   "scripts": {
-    "test:dependency-security": "node --test --test-timeout=15000 scripts/security/dependency-security.test.mjs",
+    "test:dependency-security": "node --test --test-timeout=15000 scripts/security/dependency-security.test.mjs scripts/security/zod-collections.test.mjs scripts/security/expo-devtools-consumers.test.mjs scripts/security/expo-plugin-output.test.mjs artifacts/api-server/scripts/test-request-bodies.mjs",
     "preinstall": "sh -c 'rm -f package-lock.json yarn.lock; case \"$npm_config_user_agent\" in pnpm/*) ;; *) echo \"Use pnpm instead\" >&2; exit 1 ;; esac'",
     "build": "pnpm run typecheck && pnpm -r --if-present run build",
     "typecheck:libs": "tsc --build",

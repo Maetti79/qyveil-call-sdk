@@ -7,7 +7,7 @@ import {validAppPin} from '@/lib/app-lock';
 import {TextInput} from './LocalizedTextInput';
 import {Action,AppText,Card,Notice,layout} from './ui';
 
-export function PanicPinSettings(){
+export function PanicPinSettings({embedded=false}:{embedded?:boolean}={}){
   const auth=useAppLock(),c=useColors(),{language}=useLanguage();
   const t=(de:string,en:string)=>language==='en'?en:de;
   const [normal,setNormal]=useState(''),[next,setNext]=useState(''),[repeat,setRepeat]=useState('');
@@ -28,8 +28,11 @@ export function PanicPinSettings(){
       setFailed(true);setNotice(t('Änderung fehlgeschlagen. Mit der normalen PIN entsperren und erneut versuchen.','Change failed. Unlock with your normal PIN and try again.'));
     }finally{setBusy(false);setNormal('');setNext('');setRepeat('');}
   };
-  return <Card>
-    <AppText literal variant="label">{t('Optionale Panik-PIN','Optional Panic PIN')}</AppText>
+  const Container=embedded?View:Card;
+  return <Container style={{gap:12}}>
+    {!embedded&&<AppText literal variant="label">{t('Optionale Panik-PIN','Optional Panic PIN')}</AppText>}
+    <AppText literal variant="small">{t('Wenn du gezwungen wirst, Qyveil zu entsperren, kannst du statt deiner normalen PIN die Panik-PIN eingeben. Sie löscht deine lokalen Nachrichten, bevor sich die App öffnet.',
+      'If you are forced to unlock Qyveil, you can enter your Panic PIN instead of your normal PIN. It deletes your local messages before the app opens.')}</AppText>
     <AppText literal>{t('Beim Anmelden: alle lokalen Nachrichten endgültig löschen und Kontaktnamen auf „Kontakt 1, 2 …“ zurücksetzen. Danach öffnet sich die App. Kopplungen, Schlüssel und normale PIN bleiben erhalten.',
       'At login: permanently delete all local messages and reset contact names to “Contact 1, 2 …”. Then open the app. Pairings, keys and your normal PIN are preserved.')}</AppText>
     <AppText literal variant="small">{t('Keine Rückfrage beim Verwenden. Lokale Übertragungswarteschlangen werden gelöscht und Push wird getrennt; es kann danach erneut aktiviert werden. Kopien auf anderen Geräten werden nicht gelöscht.',
@@ -55,5 +58,5 @@ export function PanicPinSettings(){
         secondary disabled={!validAppPin(normal)||busy} onPress={()=>void save(null)}/>}
     </>}
     {!!notice&&<Notice error={failed}>{notice}</Notice>}
-  </Card>;
+  </Container>;
 }

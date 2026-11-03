@@ -77,7 +77,7 @@ final class QyveilWaveformTask {
 final class QyveilVoiceWaveform: UIView {
   var peaks: [Float] = [] { didSet { setNeedsDisplay() } }
   var progress: CGFloat = 0 { didSet { setNeedsDisplay() } }
-  var accent: UIColor = .systemGreen { didSet { setNeedsDisplay() } }
+  var accent: UIColor = VoicePlaybackInk.primary { didSet { setNeedsDisplay() } }
   override init(frame: CGRect) {
     super.init(frame: frame)
     backgroundColor = .clear
@@ -100,7 +100,7 @@ final class QyveilVoiceWaveform: UIView {
           y: bounds.midY - height / 2, width: max(1, step - 2), height: height), cornerRadius: 1.5))
       }
     }
-    UIColor(white: 0.45, alpha: 1).setFill(); path.fill()
+    VoicePlaybackInk.muted.withAlphaComponent(0.4).setFill(); path.fill()
     context.saveGState()
     context.clip(to: CGRect(x: 0, y: 0, width: bounds.width * min(1, max(0, progress)), height: bounds.height))
     accent.setFill(); path.fill()

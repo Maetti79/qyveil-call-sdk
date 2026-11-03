@@ -22,7 +22,9 @@ import type {
 import type {
   ExchangeTransportRouting200,
   HealthStatus,
+  RendezvousPrototypeRequest,
   TestTransportPush200,
+  TransportCallRequest,
   TransportPermission,
   TransportRegistration,
   TransportRoutingRecord,
@@ -56,6 +58,330 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getExchangeRendezvousPrototypeUrl = () => {
+
+
+
+
+  return `/api/rendezvous-prototype`
+}
+
+/**
+ * @summary Volatile experimental rendezvous; contact confirmation is performed by each client
+ */
+export const exchangeRendezvousPrototype = async (rendezvousPrototypeRequest: RendezvousPrototypeRequest, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<void>(getExchangeRendezvousPrototypeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(rendezvousPrototypeRequest)
+  }
+);}
+
+
+
+
+
+export const getExchangeRendezvousPrototypeMutationKey = () => ['exchangeRendezvousPrototype'] as const;
+
+export const getExchangeRendezvousPrototypeMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exchangeRendezvousPrototype>>, TError,ExchangeRendezvousPrototypeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof exchangeRendezvousPrototype>>, TError,ExchangeRendezvousPrototypeMutationVariables, TContext> => {
+
+const mutationKey = getExchangeRendezvousPrototypeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof exchangeRendezvousPrototype>>, ExchangeRendezvousPrototypeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  exchangeRendezvousPrototype(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ExchangeRendezvousPrototypeMutationResult = NonNullable<Awaited<ReturnType<typeof exchangeRendezvousPrototype>>>
+    export type ExchangeRendezvousPrototypeMutationBody = BodyType<RendezvousPrototypeRequest>
+    export type ExchangeRendezvousPrototypeMutationError = ErrorType<void>
+    export type ExchangeRendezvousPrototypeMutationVariables = {data: BodyType<RendezvousPrototypeRequest>}
+
+    /**
+ * @summary Volatile experimental rendezvous; contact confirmation is performed by each client
+ */
+export const useExchangeRendezvousPrototype = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exchangeRendezvousPrototype>>, TError,ExchangeRendezvousPrototypeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof exchangeRendezvousPrototype>>,
+        TError,
+        ExchangeRendezvousPrototypeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getExchangeRendezvousPrototypeMutationOptions(options));
+    }
+
+export const getCreateTransportCallUrl = () => {
+
+
+
+
+  return `/api/transport/v1/calls`
+}
+
+/**
+ * @summary Ring a mutually permitted peer; no media or message keys
+ */
+export const createTransportCall = async (transportCallRequest: TransportCallRequest, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<void>(getCreateTransportCallUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(transportCallRequest)
+  }
+);}
+
+
+
+
+
+export const getCreateTransportCallMutationKey = () => ['createTransportCall'] as const;
+
+export const getCreateTransportCallMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTransportCall>>, TError,CreateTransportCallMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createTransportCall>>, TError,CreateTransportCallMutationVariables, TContext> => {
+
+const mutationKey = getCreateTransportCallMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createTransportCall>>, CreateTransportCallMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createTransportCall(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateTransportCallMutationResult = NonNullable<Awaited<ReturnType<typeof createTransportCall>>>
+    export type CreateTransportCallMutationBody = BodyType<TransportCallRequest>
+    export type CreateTransportCallMutationError = ErrorType<void>
+    export type CreateTransportCallMutationVariables = {data: BodyType<TransportCallRequest>}
+
+    /**
+ * @summary Ring a mutually permitted peer; no media or message keys
+ */
+export const useCreateTransportCall = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTransportCall>>, TError,CreateTransportCallMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createTransportCall>>,
+        TError,
+        CreateTransportCallMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateTransportCallMutationOptions(options));
+    }
+
+export const getTransportCallStatusUrl = (id: string,) => {
+
+
+
+
+  return `/api/transport/v1/calls/${id}/status`
+}
+
+/**
+ * @summary Validate a short-lived ring using signed device credentials
+ */
+export const transportCallStatus = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getTransportCallStatusUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getTransportCallStatusMutationKey = () => ['transportCallStatus'] as const;
+
+export const getTransportCallStatusMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transportCallStatus>>, TError,TransportCallStatusMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof transportCallStatus>>, TError,TransportCallStatusMutationVariables, TContext> => {
+
+const mutationKey = getTransportCallStatusMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof transportCallStatus>>, TransportCallStatusMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  transportCallStatus(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TransportCallStatusMutationResult = NonNullable<Awaited<ReturnType<typeof transportCallStatus>>>
+
+    export type TransportCallStatusMutationError = ErrorType<unknown>
+    export type TransportCallStatusMutationVariables = {id: string}
+
+    /**
+ * @summary Validate a short-lived ring using signed device credentials
+ */
+export const useTransportCallStatus = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transportCallStatus>>, TError,TransportCallStatusMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof transportCallStatus>>,
+        TError,
+        TransportCallStatusMutationVariables,
+        TContext
+      > => {
+      return useMutation(getTransportCallStatusMutationOptions(options));
+    }
+
+export const getEndTransportCallUrl = (id: string,) => {
+
+
+
+
+  return `/api/transport/v1/calls/${id}/end`
+}
+
+/**
+ * @summary End a ring without sending another VoIP push
+ */
+export const endTransportCall = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getEndTransportCallUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getEndTransportCallMutationKey = () => ['endTransportCall'] as const;
+
+export const getEndTransportCallMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof endTransportCall>>, TError,EndTransportCallMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof endTransportCall>>, TError,EndTransportCallMutationVariables, TContext> => {
+
+const mutationKey = getEndTransportCallMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof endTransportCall>>, EndTransportCallMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  endTransportCall(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EndTransportCallMutationResult = NonNullable<Awaited<ReturnType<typeof endTransportCall>>>
+
+    export type EndTransportCallMutationError = ErrorType<unknown>
+    export type EndTransportCallMutationVariables = {id: string}
+
+    /**
+ * @summary End a ring without sending another VoIP push
+ */
+export const useEndTransportCall = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof endTransportCall>>, TError,EndTransportCallMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof endTransportCall>>,
+        TError,
+        EndTransportCallMutationVariables,
+        TContext
+      > => {
+      return useMutation(getEndTransportCallMutationOptions(options));
+    }
 
 export const getRegisterTransportDeviceUrl = () => {
 

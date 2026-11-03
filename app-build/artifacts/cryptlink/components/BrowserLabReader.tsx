@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { beginRead, currentRead, hideRead, readDeadline, watchRead } from '@/lib/reading';
+import { captureProtectionHint, captureProtectionRequired } from '@/lib/capture-policy';
 import { labRead, labReadAutomatic, labRequest } from '@/lib/ratchet-lab';
 import { ratchetReadDetails } from '@/lib/ratchet-read-text';
 import { AppText, Notice, type Tone } from './ui';
@@ -23,10 +24,16 @@ import { OpenLocation } from './OpenLocation';
 import { locationMapUrl } from '@/lib/location-message';
 import { BrowserVoicePlayback } from './BrowserVoicePlayback';
 import { imageFullyVisible } from '@/lib/media-viewing';
+import { BrowserFilePreview } from './BrowserFilePreview';
+import { FileSummary } from './FileSummary';
+import { parseChatPayment } from '@/lib/wallet/chat-payment';
+import { ChatPaymentCard } from './wallet/ChatPaymentCard';
+import { searchableMessage, type SearchableMessage } from '@/lib/message-search';
 
-export function BrowserLabReader({ connection, receipt, english, onRead, onVisibilityChange, tone, actions, localTime, transferActions, production = false, seconds = 15 }: {
+export function BrowserLabReader({ connection, receipt, english, onRead, onVisibilityChange, onSearchableContent, tone, actions, localTime, transferActions, production = false, seconds = 15 }: {
   connection: string; receipt: string; english: boolean; onRead: () => void; production?: boolean; seconds?: number;
   onVisibilityChange?: (visible: boolean) => void; tone?: Tone; actions?: MessageActions; localTime?: string; transferActions?: React.ReactNode;
+  onSearchableContent?: (value: SearchableMessage | null, archiveId: string) => void;
 }) {
   const [text, setText] = useState('');
   const [image, setImage] = useState<{ base64: string; width: number; height: number; name: string } | null>(null);
@@ -61,6 +68,7 @@ export function BrowserLabReader({ connection, receipt, english, onRead, onVisib
   useReaderVisibility(!!text, `${production}:${connection}:${receipt}`, onVisibilityChange);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
+  const [captureBlocked, setCaptureBlocked] = useState(false);
   const opening = useRef(false);
   const mounted = useRef(true);
   const notify = useRef(onRead);
@@ -112,9 +120,13 @@ export function BrowserLabReader({ connection, receipt, english, onRead, onVisib
     const validGeneration = seconds === 0 ? currentRead() : beginRead();
     const mine = ++attempt.current;
     const current = () => validGeneration() && mine === attempt.current;
-    setBusy(true); setError(false);
+    setBusy(true); setError(false); setCaptureBlocked(false);
     let consumed = false;
     try {
+      if (production && protection?.one_time) {
+        const policy = await labRequest<{ pending_file_version: number }>({ operation: 'FileStatus' }, true);
+        if (policy.pending_file_version !== 1) throw new Error('New file consumption core required');
+      }
       let payload = seconds === 0 ? JSON.parse(await labReadAutomatic(connection, receipt, english, production)) : null;
       const untimed = seconds === 0 && payload?.tap_required !== true && payload?.password_required !== true;
       if (automatic && !untimed) return;
@@ -131,20 +143,27 @@ export function BrowserLabReader({ connection, receipt, english, onRead, onVisib
       setOneTime(payload.one_time === true);
       setDetails([localTime, ratchetReadDetails(payload, english)].filter(Boolean).join('\n'));
       setInfoVisible(false);
+      let searchKind: SearchableMessage['kind'] = parseChatPayment(payload.text) ? 'payment'
+        : locationMapUrl(payload.text, 'apple') ? 'location' : 'text';
+      let searchFilename: string | undefined;
       if (isFileMessage(payload.text)) {
         const value = await readFileMessage(payload.text, payload);
-        if (payload.one_time && payload.media_pending !== true) await removeImages(connection, payload.id);
-        if (payload.one_time && value.type === 'audio/mp4' && payload.media_pending !== true) throw new Error('Unsafe voice policy');
+        searchKind = value.type === 'audio/mp4' ? 'voice' : 'file'; searchFilename = value.name;
+        if (payload.one_time && payload.media_pending !== true) throw new Error('Unsafe file policy');
         if (!mounted.current || !current() || document.hidden) return;
-        setFile(value); setImage(null); setText(`${value.name}\n${attachmentSummary(value.name, value.size)}`); body.current = '';
+        setFile(value); setImage(null);
+        // Voice messages never show their generated filename; generic files keep name + size.
+        setText(value.type === 'audio/mp4' ? (english ? 'Voice message' : 'Sprachnachricht') : `${value.name}\n${attachmentSummary(value.name, value.size)}`); body.current = '';
       } else if (isImageMessage(payload.text)) {
         const picture = await readImage(payload.text, payload);
+        searchKind = 'image'; searchFilename = picture.name;
         if (payload.one_time && payload.media_pending !== true) throw new Error('Unsafe image policy');
         if (!mounted.current || !current() || document.hidden) return;
         setImage(picture); setText(english ? 'Image' : 'Bild'); body.current = '';
       } else { setImage(null); setText(payload.text); body.current = payload.text; }
       pendingMedia.current = payload.media_pending === true ? payload.id : null;
       read.current = true; consumed = false;
+      onSearchableContent?.(searchableMessage(protection, payload, searchKind, searchFilename), payload.id);
       const duration = payload.media_pending === true && isImageMessage(payload.text) ? Math.max(2, seconds || 15) : seconds || 15;
       const deadline = untimed ? null : readDeadline(performance.now(), Date.now(), duration);
       deadlineRef.current = deadline;
@@ -157,7 +176,9 @@ export function BrowserLabReader({ connection, receipt, english, onRead, onVisib
           if (seconds === 0) conceal.current(); else hideRead();
         }
       }, 100);
-    } catch { if (mounted.current && current()) setError(true); }
+    } catch (error) { if (mounted.current && current()) {
+      if (captureProtectionRequired(error)) setCaptureBlocked(true); else setError(true);
+    } }
     finally { opening.current = false; if (consumed && mounted.current) notify.current(); if (mounted.current && current()) setBusy(false); }
   }
   function openImageZoom() {
@@ -166,6 +187,7 @@ export function BrowserLabReader({ connection, receipt, english, onRead, onVisib
     setZoomOpen(true);
   }
   return <TappableMessageCard receipt={receipt} visible={!!text} busy={busy || inspectionPending} english={english} tone={tone}
+    interactiveContent={!!text && (!!image || !!file)}
     exportAction={!!text && !oneTime && (file || image) ? <FileExportAction english={english} onExport={async () => {
       if (!read.current || document.hidden || deadlineRef.current?.expired(performance.now(), Date.now()) ||
           (!deadlineRef.current && seconds !== 0)) throw new Error('Attachment no longer visible');
@@ -191,18 +213,20 @@ export function BrowserLabReader({ connection, receipt, english, onRead, onVisib
     <MessageProtectionBadges oneTime={production ? protection?.one_time === true : oneTime} password={production ? protection?.password_protected === true : passwordProtected} english={english} />
     {inspectionFailed && <Notice error>{english ? 'Protection could not be verified. Message remains closed; reopen this conversation or update the app.'
       : 'Schutz konnte nicht bestätigt werden. Nachricht bleibt geschlossen; Gespräch erneut öffnen oder App aktualisieren.'}</Notice>}
-    {text && image ? <View ref={node => { imageElement.current = node as unknown as HTMLElement | null; }} style={{ position: 'relative' }}>
+    {text && image ? <View ref={node => { imageElement.current = node as unknown as HTMLElement | null; }} style={{ position: 'relative', borderRadius: 14, overflow: 'hidden', marginVertical: 2 }}>
       <Pressable testID="message-image-open" accessibilityRole="button"
         accessibilityLabel={english ? 'Enlarge image' : 'Bild vergrößern'}
         onPress={event => { event.stopPropagation(); openImageZoom(); }}>
         <Image testID="message-image" source={{ uri: `data:image/jpeg;base64,${image.base64}` }}
           onLoad={() => { imageLoaded.current = true; }}
-          resizeMode="contain" style={{ width: '100%', aspectRatio: image.width / image.height }} />
+          resizeMode="contain" style={{ width: '100%', aspectRatio: image.width / image.height, maxHeight: 420, borderRadius: 14 }} />
       </Pressable>
       <MagnifyButton english={english} onPress={openImageZoom} />
       {zoomOpen && <BrowserImageZoom base64={image.base64} english={english} onClose={() => setZoomOpen(false)} onViewed={() => void qualifyMedia()} />}
     </View> :
-      text ? <AppText literal selectable={false} style={{ fontFamily: 'system-ui', fontSize: 16, lineHeight: 23, userSelect: 'none' }}>{text}</AppText> : null}
+      text && file ? (file.type === 'audio/mp4' ? null : <FileSummary name={file.name} size={file.size} type={file.type} english={english} tone={tone} />) :
+      text && !image && !file && parseChatPayment(text) ? <ChatPaymentCard payment={parseChatPayment(text)!} connection={connection} english={english} outgoing={tone !== 'receive'} /> :
+      text ? <AppText literal variant="body" selectable={false} style={{ userSelect: 'none' }}>{text}</AppText> : null}
     {!!text && !!locationMapUrl(text, 'google') && <OpenLocation english={english} oneTime={oneTime} tone={tone} onOpen={async () => {
       if (!read.current || !body.current || document.hidden ||
           deadlineRef.current?.expired(performance.now(), Date.now()) ||
@@ -212,6 +236,8 @@ export function BrowserLabReader({ connection, receipt, english, onRead, onVisib
       await Linking.openURL(url);
     }} />}
     {text && infoVisible ? <AppText literal testID="message-reader-details" variant="small">{details}</AppText> : null}
+    {!!text && file && file.type !== 'audio/mp4' && <BrowserFilePreview data={file.base64} english={english}
+      onQualified={() => void qualifyMedia()} onClose={() => conceal.current()} />}
     {!!text && file?.type === 'audio/mp4' && <BrowserVoicePlayback data={file.base64} english={english} tone={tone} onClose={() => conceal.current()} onQualified={() => void qualifyMedia()}
       onOpen={() => {
         if (!read.current || document.hidden || voiceStarted.current ||
@@ -230,6 +256,7 @@ export function BrowserLabReader({ connection, receipt, english, onRead, onVisib
         return true;
       }} />}
     {copyError && <Notice error>{english ? 'Copy failed.' : 'Kopieren fehlgeschlagen.'}</Notice>}
+    {captureBlocked && <Notice error>{captureProtectionHint(english)}</Notice>}
     {error && <Notice error>{english ? 'Test read rejected. No automatic reset.' : 'Testnachricht abgelehnt. Kein automatischer Reset.'}</Notice>}
     {prompt.element}
   </TappableMessageCard>;

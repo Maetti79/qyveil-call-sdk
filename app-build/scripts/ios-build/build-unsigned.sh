@@ -7,6 +7,7 @@ OUTPUT="${QYVEIL_BUILD_OUTPUT:-${RUNNER_TEMP:-/tmp}/qyveil-unsigned}"
 mkdir -p "$OUTPUT"
 cd "$ROOT"
 node artifacts/cryptlink/scripts/check-live-call-build.mjs
+python3 artifacts/cryptlink/crypto/olm-qualification/tools/verify-native-package.py
 cd "$APP"
 CI=1 pnpm exec expo prebuild --platform ios --no-install
 # Expo 57 requires iOS 16.4. Missing properties use Expo's default, not 16.0.

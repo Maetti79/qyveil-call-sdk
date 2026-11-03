@@ -6,28 +6,68 @@
   "expo": {
     "autolinking": {
       "nativeModulesDir": "./modules"
+    },
+    "doctor": {
+      "reactNativeDirectoryCheck": {
+        "exclude": [
+          "cryptlink-guard",
+          "qyveil-call-candidate",
+          "qyveil-ratchet-probe"
+        ]
+      }
     }
   },
   "scripts": {
+    "test:wallet-history": "node scripts/test-wallet-history.mjs",
+    "test:wallet": "node scripts/test-wallet-entry.mjs && node scripts/test-wallet-refresh.mjs && node scripts/test-stellar-account.mjs && node scripts/test-stellar-lifecycle.mjs && node scripts/test-stellar-receive.mjs && node scripts/test-wallet-native-client.mjs && node scripts/test-browser-wallet.mjs && node scripts/test-wallet-chat-ui.mjs",
+    "test:wallet-browser": "node scripts/test-browser-wallet.mjs && node scripts/test-wallet-chat-ui.mjs",
+    "test:wallet-native": "node scripts/test-wallet-native-authorization.mjs",
+    "test:wallet-native-chat": "node scripts/test-wallet-native-chat.mjs && node scripts/test-wallet-chat-adapter.mjs && node scripts/test-wallet-chat-ui.mjs",
+    "test:wallet-store": "node scripts/test-wallet-store.mjs",
+    "test:wallet-recovery": "node scripts/test-wallet-recovery.mjs",
+    "test:wallet-onboarding": "node scripts/test-wallet-onboarding.mjs && node scripts/test-native-wallet-actions.mjs && node scripts/test-wallet-native-style.mjs",
+    "test:wallet-native-transactions": "node scripts/test-wallet-native-transactions.mjs && node scripts/test-native-wallet-payment-contracts.mjs",
+    "test:wallet-payments": "node scripts/test-stellar-payments.mjs && node scripts/test-stellar-payment-ui.mjs",
+    "test:remote-pairing": "node scripts/test-remote-pairing.mjs && node scripts/test-remote-pairing-contacts.mjs && node scripts/test-remote-pairing-input.mjs",
+    "test:expo-doctor-policy": "node scripts/test-expo-doctor-policy.mjs",
     "test:call-sdk-settings": "node scripts/test-call-sdk-settings.mjs",
+    "test:callkit-policy": "node scripts/test-callkit-policy.mjs",
     "test:transport-client": "node scripts/test-transport-client.mjs",
     "build:audio": "bash scripts/build-audio-codec.sh",
     "test:audio": "node scripts/test-audio.mjs",
     "test:voice": "node scripts/test-voice-messages.mjs && node scripts/test-voice-playback.mjs && node scripts/test-image-mls.mjs",
-    "test:media-viewing": "node scripts/test-media-viewing.mjs && node scripts/test-image-mls.mjs && node scripts/test-protection-readers.mjs",
+    "test:map-preview": "node scripts/test-map-preview.mjs",
+    "test:native-package": "python3 crypto/olm-qualification/tools/test-native-package.py && python3 crypto/olm-qualification/tools/verify-native-package.py && node scripts/test-native-pod-package.mjs",
+    "test:security-phase-one:host": "pnpm test:native-package && node scripts/test-security-phase-one.mjs",
+    "test:security-phase-one:rust": "env GLIBC_TUNABLES=glibc.rtld.optional_static_tls=1048576 rustup run 1.99.1 cargo test --locked --manifest-path crypto/olm-qualification/Cargo.toml --features native",
+    "test:security-phase-one": "pnpm test:security-phase-one:host && pnpm test:security-phase-one:rust",
+    "test:renewal-control": "node scripts/test-renewal-control.mjs && node scripts/test-renewal-reservation.mjs && node scripts/test-online-renewal.mjs && node scripts/test-manual-renewal-transfer.mjs && node scripts/test-browser-commit.mjs",
+    "test:media-viewing": "pnpm test:native-package && node scripts/test-media-viewing.mjs && node scripts/test-image-mls.mjs && node scripts/test-protection-readers.mjs",
+    "test:one-time-files": "node scripts/test-one-time-files.mjs && node scripts/test-protection-readers.mjs && node scripts/test-image-mls.mjs",
     "test:message-retention": "node scripts/test-message-retention.mjs && node scripts/test-retention-attachments.mjs",
-    "dev": "sh -c 'if [ -n \"$REPLIT_EXPO_SESSION_SECRET\" ]; then pnpm exec create-launch login --session \"$REPLIT_EXPO_SESSION_SECRET\" || true; fi' && EXPO_PACKAGER_PROXY_URL=https://$REPLIT_EXPO_DEV_DOMAIN EXPO_PUBLIC_DOMAIN=$REPLIT_DEV_DOMAIN EXPO_PUBLIC_REPL_ID=$REPL_ID REACT_NATIVE_PACKAGER_HOSTNAME=$REPLIT_DEV_DOMAIN pnpm exec expo start --go --localhost --port $PORT",
+    "test:unread": "node scripts/test-unread-messages.mjs",
+    "test:pairing-links": "node scripts/test-pairing-link-format.mjs",
+    "test:media-presentation": "node scripts/test-media-presentation.mjs",
+    "dev": "sh -c 'if [ -n \"$REPLIT_EXPO_SESSION_SECRET\" ]; then mkdir -p \"$HOME/.expo\" && pnpm exec create-launch login --session \"$REPLIT_EXPO_SESSION_SECRET\" || true; fi' && EXPO_PACKAGER_PROXY_URL=https://$REPLIT_EXPO_DEV_DOMAIN EXPO_PUBLIC_DOMAIN=$REPLIT_DEV_DOMAIN EXPO_PUBLIC_REPL_ID=$REPL_ID REACT_NATIVE_PACKAGER_HOSTNAME=$REPLIT_DEV_DOMAIN pnpm exec expo start --go --localhost --port $PORT",
     "build": "node scripts/build.js && node scripts/build-web.js",
     "build:web": "node scripts/build-web.js",
     "serve": "node server/serve.js",
-    "test:website": "node scripts/test-website-security.mjs && node scripts/test-website-pages.mjs && node scripts/test-onepager-demo.mjs && node scripts/test-trust-center.mjs",
+    "test:website": "node scripts/test-website-security.mjs && node scripts/test-website-pages.mjs && node scripts/test-website-theme.mjs && node scripts/test-website-wallet.mjs && node scripts/test-onepager-demo.mjs && node scripts/test-trust-center.mjs && node --test scripts/test-website-images.mjs",
+    "test:clear-contact-messages": "node scripts/test-clear-contact-messages.mjs",
+    "test:message-search": "node scripts/test-message-search.mjs",
+    "test:scheduled-messages": "node scripts/test-scheduled-messages.mjs && node scripts/test-scheduled-message-ui.mjs",
+    "test:bilingual": "node scripts/test-bilingual.mjs && node scripts/test-language-dropdown.mjs",
+    "test:settings": "node scripts/test-theme.mjs && node scripts/test-bubble-wallet-contrast.mjs && node scripts/test-theme-store.mjs && node scripts/test-app-icons.mjs && node scripts/test-materials.mjs && node scripts/test-login-background.mjs && node scripts/test-settings-layout.mjs && node scripts/test-security-profiles.mjs && node scripts/test-installed-build.mjs && node scripts/test-reading-settings.mjs",
+    "test:reading-settings": "node scripts/test-reading-settings.mjs && node scripts/test-transport-storage.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test:background-transport": "node scripts/test-background-transport.mjs",
+    "test:background-access": "node scripts/test-background-access.mjs && node scripts/test-background-scheduled.mjs",
+    "test:web-pull": "node scripts/test-web-pull-setup.mjs && node scripts/test-transport-reconnect.mjs",
     "test:background-selection": "bash scripts/test-background-selection.sh",
     "test:local-storage-aes": "node scripts/test-local-storage-aes.mjs",
     "test:native-module-import": "node scripts/test-native-module-import.mjs",
-    "test:message-transports": "node scripts/test-pq-framing.mjs && node scripts/test-nearby-wiring.mjs && node scripts/test-message-qr-ui.mjs && node scripts/test-auto-message-import.mjs && node scripts/test-nearby-pairing.mjs && node scripts/test-message-times.mjs && node scripts/test-transport-inbox.mjs",
-    "test:app-privacy": "node scripts/test-app-privacy.mjs && node scripts/test-privacy-guard.mjs && node scripts/test-screen-capture.mjs && node scripts/test-message-tap-reader.mjs",
+    "test:message-transports": "node scripts/test-auto-grow-input.mjs && node scripts/test-pq-framing.mjs && node scripts/test-nearby-wiring.mjs && node scripts/test-message-qr-ui.mjs && node scripts/test-auto-message-import.mjs && node scripts/test-nearby-pairing.mjs && node scripts/test-message-times.mjs && node scripts/test-transport-inbox.mjs",
+    "test:app-privacy": "node scripts/test-app-privacy.mjs && node scripts/test-privacy-guard.mjs && node scripts/test-screen-capture.mjs && node scripts/test-capture-preferences.mjs && node scripts/test-message-tap-reader.mjs",
     "test:protection-inspection": "node scripts/test-inspection-bridge.mjs && node scripts/test-protection-readers.mjs && node scripts/test-message-protection-inspection.mjs && node scripts/test-browser-commit.mjs"
   },
   "devDependencies": {
@@ -90,6 +130,8 @@
     "zod-validation-error": "^3.4.0"
   },
   "dependencies": {
+    "@scure/bip39": "^2.4.0",
+    "@stellar/stellar-sdk": "17.4.0",
     "@workspace/transport-protocol": "workspace:*",
     "expo-application": "~57.0.3",
     "expo-local-authentication": "~57.0.3",

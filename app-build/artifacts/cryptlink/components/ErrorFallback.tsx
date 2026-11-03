@@ -37,7 +37,7 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
   const formatErrorDetails = (): string => {
     // Exceptions may contain user text, URLs or key material. Never render raw
     // messages/stacks, including in browser preview or development builds.
-    return 'QYVEIL_UI_ERROR\nDiagnostic details are withheld to protect private data.';
+    return `QYVEIL_UI_ERROR\n${t('Diagnosedetails werden zum Schutz privater Daten nicht angezeigt.')}`;
   };
 
   const monoFont = Platform.select({
@@ -67,11 +67,11 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
       ) : null}
 
       <View style={styles.content}>
-        <Text style={[styles.title, { color: colors.foreground }]}>
+        <Text variant="title" style={[styles.title, { color: colors.foreground }]}>
           Something went wrong
         </Text>
 
-        <Text style={[styles.message, { color: colors.mutedForeground }]}>
+        <Text variant="body" style={[styles.message, { color: colors.mutedForeground }]}>
           Please reload the app to continue.
         </Text>
 
@@ -87,7 +87,7 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
           ]}
         >
           <Text
-            style={[styles.buttonText, { color: colors.primaryForeground }]}
+            variant="label" style={[styles.buttonText, { color: colors.primaryForeground }]}
           >
             Try Again
           </Text>
@@ -114,7 +114,7 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
                   { borderBottomColor: colors.border },
                 ]}
               >
-                <Text style={[styles.modalTitle, { color: colors.foreground }]}>
+                <Text variant="label" style={[styles.modalTitle, { color: colors.foreground }]}>
                   Error Details
                 </Text>
                 <Pressable
@@ -145,6 +145,7 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
                   ]}
                 >
                   <Text
+                    variant="small"
                     style={[
                       styles.errorText,
                       {
@@ -182,17 +183,8 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 600,
   },
-  title: {
-    fontSize: 28,
-    fontWeight: '700',
-    textAlign: 'center',
-    lineHeight: 40,
-  },
-  message: {
-    fontSize: 16,
-    textAlign: 'center',
-    lineHeight: 24,
-  },
+  title: { textAlign: 'center' },
+  message: { textAlign: 'center' },
   topButton: {
     position: 'absolute',
     right: 16,
@@ -206,23 +198,21 @@ const styles = StyleSheet.create({
   },
   button: {
     paddingVertical: 16,
-    borderRadius: 8,
-    paddingHorizontal: 24,
+    borderRadius: 16,
+    paddingHorizontal: 20,
     minWidth: 200,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    ...Platform.select({
+      web: { boxShadow: '0px 2px 4px rgba(0, 0, 0, 0.1)' },
+      default: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.1,
+        shadowRadius: 4,
+        elevation: 3,
+      },
+    }),
   },
-  buttonText: {
-    fontWeight: '600',
-    textAlign: 'center',
-    fontSize: 16,
-  },
+  buttonText: { textAlign: 'center' },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
@@ -243,10 +233,7 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
     borderBottomWidth: 1,
   },
-  modalTitle: {
-    fontSize: 20,
-    fontWeight: '600',
-  },
+  modalTitle: {},
   closeButton: {
     width: 44,
     height: 44,
@@ -266,8 +253,6 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   errorText: {
-    fontSize: 12,
-    lineHeight: 18,
     width: '100%',
   },
 });

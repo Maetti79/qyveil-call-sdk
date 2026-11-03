@@ -1,6 +1,21 @@
 export type Language = 'de' | 'en';
 // German source strings are stable message keys. Never translate user-authored content.
 const en: Record<string, string> = {
+  'App-PIN': 'App PIN',
+  'QR-Code': 'QR code',
+  'Nicht verfügbar': 'Unavailable',
+  'Browser-Testmodus · kein nativer Aufnahme- oder App-Wechsel-Schutz': 'Browser test mode · no native screen-capture or app-switching protection',
+  'Nachricht gesperrt: App inaktiv, Aufnahme/Spiegelung erkannt oder Lesefreigabe abgelaufen.': 'Message hidden: app inactive, screen capture/mirroring detected, or viewing permission expired.',
+  'Geschützter Speicher konnte nicht gesperrt werden. App schließen.': 'Protected storage could not be locked. Close the app.',
+  'Bitte deine achtstellige PIN eingeben.': 'Enter your eight-digit PIN.',
+  'Bitte 0 bis 300 ganze Sekunden eingeben.': 'Enter a whole number of seconds from 0 to 300.',
+  'Bitte 1 bis 300 ganze Sekunden eingeben.': 'Enter a whole number of seconds from 1 to 300.',
+  'Nativer Leseschutz fehlt. Nachrichten benötigen einen neuen iPhone-Build.': 'Native viewing protection is missing. Messages require an updated iPhone build.',
+  'Bitte die neue iPhone-Version installieren. Nativer PIN-Schutz ist nicht verfügbar.': 'Install the updated iPhone app. Native PIN protection is unavailable.',
+  'Diagnosedetails werden zum Schutz privater Daten nicht angezeigt.': 'Diagnostic details are withheld to protect private data.',
+  'Testpaket zu groß / Test packet too large': 'Test packet too large',
+  'Kein gültiger Nachrichtenlink / Not a valid message link': 'Not a valid message link',
+  'PIN temporarily blocked / PIN vorübergehend gesperrt': 'PIN temporarily blocked',
   'Deine bisherige PIN wurde bestätigt. Lege jetzt eine neue PIN mit 8 Ziffern fest. Deine Nachrichten bleiben erhalten.': 'Your previous PIN was verified. Choose a new eight-digit PIN. Your messages will be preserved.',
   'Entsperren nur mit PIN. Es gibt keine PIN-Wiederherstellung.': 'Unlock with your PIN only. There is no PIN recovery.',
   'Bitte die neue iPhone-Version installieren. PIN-geschützter Speicher ist nicht verfügbar.': 'Install the updated iPhone app. PIN-protected storage is unavailable in this build.',
@@ -280,7 +295,10 @@ function translateSource(source: string, language: Language): string {
       'Please reload the app to continue.': 'Bitte lade die App neu, um fortzufahren.',
       'Try Again': 'Erneut versuchen', 'Error Details': 'Fehlerdetails',
       'View error details': 'Fehlerdetails anzeigen', 'Close error details': 'Fehlerdetails schließen',
-      "This screen doesn't exist.": 'Diese Seite existiert nicht.', 'Go to home screen!': 'Zur Startseite!', 'Oops!': 'Hoppla!' };
+      "This screen doesn't exist.": 'Diese Seite existiert nicht.', 'Go to home screen!': 'Zur Startseite!', 'Oops!': 'Hoppla!',
+      'Testpaket zu groß / Test packet too large': 'Testpaket zu groß',
+      'Kein gültiger Nachrichtenlink / Not a valid message link': 'Kein gültiger Nachrichtenlink',
+      'PIN temporarily blocked / PIN vorübergehend gesperrt': 'PIN vorübergehend gesperrt' };
     return errors[source.trim()] ? source.replace(source.trim(), errors[source.trim()]) : source;
   }
   const key = source.trim();

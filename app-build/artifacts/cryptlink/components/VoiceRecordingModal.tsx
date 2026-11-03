@@ -13,8 +13,8 @@ type Phase = 'starting' | 'recording' | 'review' | 'unavailable' | 'error';
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
-export function VoiceRecordingModal({ visible, onClose, onUse, t }: {
-  visible: boolean; onClose: () => void; onUse: (value: PickedVoice) => void | Promise<void>; t: (de: string, en: string) => string;
+export function VoiceRecordingModal({ visible, onClose, onUse, useLabel, t }: {
+  visible: boolean; onClose: () => void; onUse: (value: PickedVoice) => void | Promise<void>; useLabel?: string; t: (de: string, en: string) => string;
 }) {
   const c = useColors();
   const [phase, setPhase] = useState<Phase>('starting');
@@ -168,8 +168,8 @@ export function VoiceRecordingModal({ visible, onClose, onUse, t }: {
         {phase === 'starting' && <AppText literal variant="small" testID="voice-status" style={{ color: c.mutedForeground }}>{t('Mikrofon wird vorbereitet …', 'Preparing microphone…')}</AppText>}
         {(phase === 'recording' || phase === 'review') && <View style={{ alignItems: 'center', gap: 4 }}>
           <AppText literal testID="voice-timer" accessibilityRole="timer" accessibilityLiveRegion="polite"
-            style={{ fontSize: 48, lineHeight: 58, fontWeight: '600', color: c.foreground }}>{shown}
-            {warn && <AppText literal style={{ fontSize: 24, color: c.destructive }}>{` (-${left} s)`}</AppText>}
+            variant="title">{shown}
+            {warn && <AppText literal variant="title" style={{ color: c.destructive }}>{` (-${left} s)`}</AppText>}
           </AppText>
           <AppText literal variant="small" testID="voice-status" accessibilityLiveRegion="polite"
             style={{ color: warn ? c.destructive : c.mutedForeground }}>{`${label} · max. ${clock(MAX)}`}</AppText>
@@ -179,7 +179,7 @@ export function VoiceRecordingModal({ visible, onClose, onUse, t }: {
         {phase === 'review' && <>
           <Action testID="voice-preview" icon={playing ? 'pause' : 'play'} secondary disabled={busy}
             label={playing ? t('Wiedergabe stoppen', 'Stop playback') : t('Anhören', 'Play')} onPress={() => void preview()} />
-          <Action testID="voice-send" icon="lock" label={t('Verschlüsseln & senden', 'Encrypt & send')} busy={busy} onPress={() => void use()} />
+          <Action testID="voice-send" icon={useLabel ? 'check' : 'lock'} label={useLabel ?? t('Verschlüsseln & senden', 'Encrypt & send')} busy={busy} onPress={() => void use()} />
           <Action testID="voice-rerecord" icon="trash-2" secondary danger disabled={busy} label={t('Löschen & neu aufnehmen', 'Delete & re-record')} onPress={() => void redo()} />
         </>}
         {phase === 'error' && <Action testID="voice-retry" secondary label={t('Erneut versuchen', 'Try again')} onPress={() => void begin()} />}

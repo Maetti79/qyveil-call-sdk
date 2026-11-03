@@ -28,6 +28,7 @@ function websiteHeaders(template, { production = true } = {}) {
     `style-src ${styles.join(' ')}`,
     "style-src-attr 'none'",
     "img-src 'self' data:",
+    "media-src 'self'",
     "base-uri 'none'",
     "object-src 'none'",
     "form-action 'none'",

@@ -44,8 +44,23 @@ cargo test --locked --manifest-path artifacts/cryptlink/crypto/mls-qualification
 cargo test --locked --manifest-path artifacts/cryptlink/crypto/olm-qualification/Cargo.toml -p openmls_libcrux_crypto
 ```
 
-The version-based dependency scan should retain only the two npm advisories
-already backported in `patches/README.md`; they must not be suppressed.
+Do not predict a clean scan or suppress residual warnings. The current
+dependency review and remaining advisory scopes are recorded in
+`reports/QYVEIL-DEPENDENCY-REVIEW-2026-10-30.md`; older scan counts below
+are historical.
+
+## Compatible dependency refresh, 2026-10-30
+
+Both active qualification locks now select crypto-bigint 0.7.10 and ctutils
+0.4.7, containing the official timing fixes. Provider selection, UniFFI ABI,
+app ciphersuite and stored data formats are unchanged. crypto-bigint 0.5.5
+remains through elliptic-curve 0.13's P-256/P-384 implementations; it is not
+silently replaced by the incompatible 0.7 API.
+
+The block-buffer 0.10.4 advisory remains visible. Its separate cursor does
+not match the reported inline-cursor corruption; the native-feature unit
+test exercises the published compression-panic vector. This is a narrow
+source/test finding, not a general memory-safety or Miri qualification.
 
 ## Packaged builds
 

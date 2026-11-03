@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1200" viewBox="0 0 1920 1200">
+<title>Qyveil — iPhone to iPhone</title>
+<desc id="desc">Direct local transmission between two nearby iPhones. Step 1: establish a direct nearby connection. Step 2: encrypt locally on iPhone A. Step 3: transfer the encrypted payload directly to iPhone B. Step 4: decrypt locally on iPhone B.</desc>
+<defs/>
+<rect x="0" y="0" width="1920" height="1200" rx="0" fill="#000000" stroke="none"/>
+<g font-family="DejaVu Sans Mono,monospace">
+<rect x="80" y="52" width="44" height="44" rx="9" fill="#071005" stroke="#1d3218"/>
+<text x="102" y="84" font-size="31" fill="#58ff32" text-anchor="middle" font-weight="700" letter-spacing="0">Q</text>
+<text x="140" y="85" font-size="31" fill="#f0f3ed" text-anchor="start" font-weight="700" letter-spacing="0">Qyveil</text>
+<text x="1840" y="82" font-size="19" fill="#919e8c" text-anchor="end" font-weight="400" letter-spacing="2">TRANSPORT / 02</text>
+<text x="80" y="169" font-size="65" fill="#f0f3ed" text-anchor="start" font-weight="700" letter-spacing="-2">iPhone to iPhone</text>
+<text x="80" y="211" font-size="24" fill="#919e8c" text-anchor="start" font-weight="400" letter-spacing="0">Nearby connection. Local encryption. Direct transfer.</text>
+<rect x="72" y="251" width="1776" height="828" rx="22" fill="#040703" stroke="#1c2917"/>
+<rect x="310" y="277" width="300" height="138" rx="14" fill="#0b1408" stroke="#284b1e"/>
+<g transform="translate(447,292)" fill="none" stroke="#58ff32" stroke-width="2.5"><rect width="26" height="40" rx="6"/><path d="M8 5h10M10 34h6"/></g>
+<text x="460" y="363" font-size="25" fill="#f0f3ed" text-anchor="middle" font-weight="700" letter-spacing="0">iPhone A</text>
+<text x="460" y="393" font-size="20" fill="#58ff32" text-anchor="middle" font-weight="400" letter-spacing="0">Qyveil App</text>
+<path d="M460 415V1046" stroke="#23301e" stroke-width="1.4" stroke-dasharray="5 9"/>
+<rect x="1410" y="277" width="300" height="138" rx="14" fill="#0b1408" stroke="#284b1e"/>
+<g transform="translate(1547,292)" fill="none" stroke="#58ff32" stroke-width="2.5"><rect width="26" height="40" rx="6"/><path d="M8 5h10M10 34h6"/></g>
+<text x="1560" y="363" font-size="25" fill="#f0f3ed" text-anchor="middle" font-weight="700" letter-spacing="0">iPhone B</text>
+<text x="1560" y="393" font-size="20" fill="#58ff32" text-anchor="middle" font-weight="400" letter-spacing="0">Qyveil App</text>
+<path d="M1560 415V1046" stroke="#23301e" stroke-width="1.4" stroke-dasharray="5 9"/>
+<rect x="827" y="316" width="366" height="43" rx="21" fill="#0b1408" stroke="#284b1e"/>
+<text x="1010" y="344" font-size="20" fill="#58ff32" text-anchor="middle" font-weight="400" letter-spacing="2">LOCAL / NEARBY</text>
+<path d="M98 580H1822" stroke="#152010" stroke-width="1"/>
+<path d="M98 745H1822" stroke="#152010" stroke-width="1"/>
+<path d="M98 915H1822" stroke="#152010" stroke-width="1"/>
+<text x="102" y="497" font-size="18" fill="#58ff32" text-anchor="start" font-weight="700" letter-spacing="1">STEP #1</text>
+<text x="102" y="527" font-size="18" fill="#919e8c" text-anchor="start" font-weight="400" letter-spacing="0">Connect</text>
+<text x="102" y="657" font-size="18" fill="#58ff32" text-anchor="start" font-weight="700" letter-spacing="1">STEP #2</text>
+<text x="102" y="687" font-size="18" fill="#919e8c" text-anchor="start" font-weight="400" letter-spacing="0">Encrypt</text>
+<text x="102" y="827" font-size="18" fill="#58ff32" text-anchor="start" font-weight="700" letter-spacing="1">STEP #3</text>
+<text x="102" y="857" font-size="18" fill="#919e8c" text-anchor="start" font-weight="400" letter-spacing="0">Transfer</text>
+<text x="102" y="987" font-size="18" fill="#58ff32" text-anchor="start" font-weight="700" letter-spacing="1">STEP #4</text>
+<text x="102" y="1017" font-size="18" fill="#919e8c" text-anchor="start" font-weight="400" letter-spacing="0">Decrypt</text>
+<text x="1010" y="479" font-size="24" fill="#919e8c" text-anchor="middle" font-weight="400" letter-spacing="0">Direct nearby connection</text>
+<path d="M460,512 H1560" fill="none" stroke="#75856e" stroke-width="2.5"/>
+<path d="M1560,541 H460" fill="none" stroke="#75856e" stroke-width="2.5"/>
+<path d="M460,678 H505" fill="none" stroke="#58ff32" stroke-width="3.5"/>
+<rect x="505" y="627" width="325" height="84" rx="14" fill="#0d2107" stroke="#39782a"/>
+<g transform="translate(531,651)" fill="none" stroke="#58ff32" stroke-width="2"><rect y="10" width="18" height="15" rx="3"/><path d="M4 10V6a5 5 0 0 1 10 0v4M9 15v5"/></g>
+<text x="568" y="663" font-size="25" fill="#58ff32" text-anchor="start" font-weight="700" letter-spacing="0">Encrypt</text>
+<text x="568" y="692" font-size="18" fill="#919e8c" text-anchor="start" font-weight="400" letter-spacing="0">Locally on iPhone A</text>
+<text x="1010" y="814" font-size="26" fill="#58ff32" text-anchor="middle" font-weight="700" letter-spacing="0">Encrypted peer-to-peer transfer</text>
+<path d="M477,849 H1543" fill="none" stroke="#58ff32" stroke-width="3.5"/>
+<rect x="444" y="833" width="32" height="32" rx="9" fill="#113907" stroke="#58ff32"/>
+<g transform="translate(451,837)" fill="none" stroke="#58ff32" stroke-width="2"><rect y="10" width="18" height="15" rx="3"/><path d="M4 10V6a5 5 0 0 1 10 0v4M9 15v5"/></g>
+<rect x="1544" y="833" width="32" height="32" rx="9" fill="#113907" stroke="#58ff32"/>
+<g transform="translate(1551,837)" fill="none" stroke="#58ff32" stroke-width="2"><rect y="10" width="18" height="15" rx="3"/><path d="M4 10V6a5 5 0 0 1 10 0v4M9 15v5"/></g>
+<text x="1010" y="887" font-size="20" fill="#919e8c" text-anchor="middle" font-weight="400" letter-spacing="0">iPhone A → iPhone B</text>
+<path d="M1560,1008 H1515" fill="none" stroke="#58ff32" stroke-width="3.5"/>
+<rect x="1189" y="957" width="325" height="84" rx="14" fill="#0d2107" stroke="#39782a"/>
+<g transform="translate(1215,981)" fill="none" stroke="#58ff32" stroke-width="2"><rect y="10" width="18" height="15" rx="3"/><path d="M4 10V6a5 5 0 0 1 10 0v4M9 15v5"/></g>
+<text x="1252" y="993" font-size="25" fill="#58ff32" text-anchor="start" font-weight="700" letter-spacing="0">Decrypt</text>
+<text x="1252" y="1022" font-size="18" fill="#919e8c" text-anchor="start" font-weight="400" letter-spacing="0">Locally on iPhone B</text>
+<path d="M80 1124H122" stroke="#75856e" stroke-width="3"/>
+<text x="139" y="1131" font-size="19" fill="#919e8c" text-anchor="start" font-weight="400" letter-spacing="0">Local connection setup</text>
+<path d="M710 1124H752" stroke="#58ff32" stroke-width="3"/>
+<text x="769" y="1131" font-size="19" fill="#919e8c" text-anchor="start" font-weight="400" letter-spacing="0">End-to-end encrypted payload</text>
+<text x="1840" y="1131" font-size="20" fill="#f0f3ed" text-anchor="end" font-weight="400" letter-spacing="0">qyveil.com</text>
+<text x="80" y="1170" font-size="17" fill="#66755f" text-anchor="start" font-weight="400" letter-spacing="0">Schematic local device-to-device flow.</text>
+</g></svg>

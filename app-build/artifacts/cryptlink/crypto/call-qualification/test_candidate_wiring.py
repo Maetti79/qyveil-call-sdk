@@ -22,7 +22,7 @@ require 'json'
 module Pod
   class Spec
     SETTERS = %w[name version summary author homepage license platforms source
-                 static_framework source_files private_header_files
+                 static_framework frameworks source_files private_header_files
                  preserve_paths swift_version pod_target_xcconfig
                  vendored_frameworks resource_bundles].freeze
     attr_reader :fields, :dependencies
@@ -93,6 +93,7 @@ class CandidateWiringTests(unittest.TestCase):
 
     def test_current_integration_build_includes_sdk_without_remote_env(self):
         spec = self.config(None)
+        self.assertEqual(spec["fields"]["frameworks"], ["AVFoundation", "CallKit", "PushKit"])
         self.assertEqual(spec["fields"]["vendored_frameworks"], "Vendor/LiveKitWebRTC.xcframework")
         config = json.loads((IOS.parent / "integration-build.json").read_text())
         self.assertIs(config["enableCalls"], False)

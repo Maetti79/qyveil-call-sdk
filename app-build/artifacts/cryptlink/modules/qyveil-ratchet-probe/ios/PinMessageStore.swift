@@ -44,7 +44,7 @@ enum PinMessageStore {
         // Even legacy/corrupt records count as existing: never provision over them.
         return try load() != nil
     }
-    static func open(_ record: Data, pin: String, allowPanic: Bool = false) throws -> Data {
+    static func open(_ record: Data, pin: String, allowPanic: Bool = false, onPanic: () -> Void = {}) throws -> Data {
         let pending = try PanicPIN.isPending()
         if !allowPanic && pending { throw NativeVaultOwnerError.unavailable }
         return try NativePinAttempts.verify {
@@ -54,6 +54,7 @@ enum PinMessageStore {
                 var key = try openUnchecked(alternate, pin: pin)
                 do { try PanicPIN.markPending() }
                 catch { key.resetBytes(in: 0..<key.count); throw error }
+                onPanic()
                 return key
             }
         }

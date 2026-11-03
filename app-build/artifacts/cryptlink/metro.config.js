@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { renderWebsite, websiteRoute } = require('./server/website');
 const { websiteHeaders } = require('./server/website-security');
+const { serveWebsiteImage } = require('./server/website-images');
 
 const config = getDefaultConfig(__dirname);
 const previous = config.server.enhanceMiddleware;
@@ -10,6 +11,7 @@ config.server.enhanceMiddleware = (middleware, server) => {
   const next = previous ? previous(middleware, server) : middleware;
   return (req, res, nextHandler) => {
     const url = new URL(req.url || '/', 'http://localhost');
+    if (serveWebsiteImage(url.pathname, req, res)) return;
     // Development root opens the app. The public website has its own route;
     // native Expo manifests and app routes remain handled by Metro.
     const website = websiteRoute(url.pathname);

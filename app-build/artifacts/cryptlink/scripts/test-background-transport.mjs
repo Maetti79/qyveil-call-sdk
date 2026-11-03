@@ -13,7 +13,8 @@ const [app, config, peer, worker, wire, network, credentials, pod, ui, web] = aw
   text('components/BackgroundTransportSettings.tsx'), text('lib/transport/background.web.ts'),
 ]);
 assert.equal(app.expo.ios.bundleIdentifier, 'app.cryptlink.com');
-assert.deepEqual(app.expo.ios.infoPlist.UIBackgroundModes, ['remote-notification']);
+assert.deepEqual(app.expo.ios.infoPlist.UIBackgroundModes, ['remote-notification', 'voip', 'fetch']);
+assert.deepEqual(app.expo.ios.infoPlist.BGTaskSchedulerPermittedIdentifiers, ['app.cryptlink.com.scheduled']);
 assert.equal(app.expo.ios.entitlements['aps-environment'], 'production');
 assert.equal(app.expo.ios.infoPlist.QyveilAPNsEnvironment, 'production');
 assert(config.apple.appDelegateSubscribers.includes('QyveilTransportAppDelegate'));

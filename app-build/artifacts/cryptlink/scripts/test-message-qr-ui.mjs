@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { mkdtemp, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { messageCardPlatform } from './fixtures/message-card-platform.mjs';
 const require = createRequire(import.meta.url);
 const React = require('react');
 const { create, act } = require('react-test-renderer');
@@ -40,15 +41,16 @@ let tree;
 try {
   const output = path.join(temp, 'ui.cjs');
   const stubs = {
-    'react-native': `export const View='View',Pressable='Pressable',ActivityIndicator='ActivityIndicator',ScrollView='ScrollView',Switch='Switch';
+    'react-native': messageCardPlatform + `
       export const Keyboard={dismiss:()=>{}};
-      export const Linking={openURL:async url=>{h.openedURL=url}};
       export const Modal=p=>p.visible?h.React.createElement('Modal',p,p.children):null;
-      export const Platform={get OS(){return h.os??'ios'}},StyleSheet={create:x=>x};
-      export const Share={dismissedAction:'dismissed',share:async x=>{h.shared=x.message;return{action:'shared'}}};
+      export const Platform={get OS(){return h.os??'ios'},select:o=>o.ios??o.default},StyleSheet={create:x=>x};
+      export const useWindowDimensions=()=>({fontScale:1});
+      export const Share={dismissedAction:'dismissed',sharedAction:'shared',share:async x=>{h.shared=x.message;return{action:'shared'}}};
       export const AppState={get currentState(){return h.state},addEventListener:(e,fn)=>{h.listeners.add(fn);return{remove:()=>h.listeners.delete(fn)}}};`,
     'expo-router': `export const useFocusEffect=fn=>h.React.useEffect(()=>h.focused?fn():undefined,[fn,h.focused]);
-      export const useLocalSearchParams=()=>h.params||{};`,
+      export const useLocalSearchParams=()=>h.params||{};
+      export const useRouter=()=>({push:()=>{},replace:()=>{},back:()=>{}});`,
     'react-native-reanimated': `export default {View:'AnimatedView'}; export const FadeIn={duration:()=>undefined},FadeInDown=FadeIn;`,
     '@expo/vector-icons': `export const Feather='Feather';`,
     'expo-camera': `export const CameraView='CameraView',useCameraPermissions=()=>[{granted:true},async()=>({granted:true})];`,
@@ -81,13 +83,17 @@ try {
         accept(v){if(this.seen.has(v))return null;this.seen.add(v);this.received++;return this.received<2?null:h.scannedLink}}`,
     '@/lib/ratchet-lab': `export const MAX_LAB_LINK=32768,unpackLabInput=x=>x.startsWith('cryptlink:')?new URL(x).searchParams.get('packet'):x;
       export const labAvailable=true,ratchetAvailable=true,messageOptionsAvailable=true;
-      export const labLink=x=>'cryptlink://ratchet?packet='+encodeURIComponent(x),labRequest=v=>h.engine(v),eraseRatchetLab=()=>h.engine({operation:'Erase'});`,
+      export const labLink=(x,production=false)=>'cryptlink://'+(production?'message?packet=':'ratchet-lab?test=')+encodeURIComponent(x),
+        labRequest=v=>h.engine(v),eraseRatchetLab=()=>h.engine({operation:'Erase'});`,
     '@/components/KeyboardAwareScrollViewCompat': `export const KeyboardAwareScrollViewCompat='ScrollView';`,
     'react-native-keyboard-controller': `export const KeyboardAvoidingView='KeyboardAvoidingView';
       export const useKeyboardState=selector=>selector({isVisible:!!h.keyboardVisible});`,
     'react-native-safe-area-context': `export const useSafeAreaInsets=()=>({top:0,bottom:34,left:0,right:0});`,
     '@/components/LabReader': `export const LabReader=p=>h.React.createElement('LabReader',p,typeof p.actions==='function'?p.actions(h.React.createElement('Info',{testID:'message-reader-info'})):p.actions);`,
     '@/providers/LanguageProvider': `export const useLanguage=()=>({language:h.language||'en'});`,
+    '@/lib/security-profile': `const rules={remote:false,captureException:false,media:true,calls:true,audioEncoding:true,messageQr:true};
+      export const useSecurityProfile=()=>({profile:'secure',ready:true,busy:false,rules});
+      export const securityProfiles={rules:()=>rules};`,
     '@/providers/VaultProvider': `export const useVault=()=>({settings:{readSeconds:15,transfers:h.transfers},
       saveSettings:async patch=>{if(h.failSettings)throw Error('storage');h.savedSettings=patch;h.transfers=patch.transfers??h.transfers}});`,
     '@/providers/AppLockProvider': `export const useAppLock=()=>({unlocked:h.unlocked!==false,lock:()=>{h.unlocked=false}});`,
@@ -100,7 +106,29 @@ try {
     '@/lib/reading': `export const hideRead=()=>{h.readHides=(h.readHides||0)+1};`,
     '@/lib/qr-pairing': `export const acceptScannedPairing=async()=>{throw Error('not a pairing test')};`,
     'expo-crypto': `export const randomUUID=()=>String(++h.operationId);`,
+    // These features are not exercised by the transport UI suite. Fail loudly
+    // if a test starts using them, instead of traversing Expo/RTC native code.
+    '@/lib/live-calls/controller': `export const liveCalls={available:()=>false,
+      choose:()=>{throw Error('calls outside transport fixture')}};`,
+    '@/lib/image-attachments/picker': `export const pickImage=async()=>{
+      if(!h.nextImage)throw Error('image picker outside transport fixture');
+      return h.nextImage;};`,
+    '@/lib/file-attachments/picker': `export const pickFile=async()=>{throw Error('file picker outside transport fixture')};`,
+    '@/lib/image-attachments/message': `export const prepareImage=async()=>{throw Error('image preparation outside transport fixture')};`,
+    '@/lib/file-attachments/message': `export const prepareFile=async()=>{throw Error('file preparation outside transport fixture')};`,
+    '@/lib/image-attachments/store': `export const imageTransferPacket=async(_contact,_message,packet)=>packet;`,
+    '@/lib/voice-messages/recording': `export const voiceAvailable=()=>false;
+      export const discardVoiceRecording=async()=>{},stopVoicePreview=async()=>{};
+      const unavailable=async()=>{throw Error('voice recording outside transport fixture')};
+      export const previewVoiceRecording=unavailable,startVoiceRecording=unavailable,
+        stopVoiceRecording=unavailable,voiceRecordingStatus=unavailable;`,
+    'expo-location': `const unavailable=async()=>{throw Error('location outside transport fixture')};
+      export const requestForegroundPermissionsAsync=unavailable,getCurrentPositionAsync=unavailable,
+        Accuracy={Balanced:3};`,
   };
+  stubs['./ui'] = stubs['@/components/ui'];
+  stubs['react-native'] = stubs['react-native'].replace(
+    "openURL:async()=>{}", "openURL:async url=>{h.openedURL=url}");
   await build({
     stdin: { contents: `export * from ${JSON.stringify(new URL('../components/pairing/kit.tsx', import.meta.url).pathname)};
       export {RatchetScreen} from ${JSON.stringify(new URL('../components/RatchetScreen.tsx', import.meta.url).pathname)};
@@ -146,7 +174,7 @@ try {
   assert.equal(qrDetectionRect({bounds:{origin:{x:400,y:10},size:{width:40,height:40}}},300,260),null);
   assert.equal(qrDetectionRect({cornerPoints:[{x:NaN,y:0}]},300,260),null);
   assert.equal(qrDetectionRect({data:'QR with no geometry'},300,260),null,'never fabricate a location');
-  let link = 'cryptlink://ratchet?packet=' + 'test-A'.repeat(200);
+  let link = 'cryptlink://message?packet=' + 'test-A'.repeat(200);
   const render = async () => act(async () => {
     const element = React.createElement(LinkOut, { link, t: (_de, en) => en, browser: false, testID: 'out' });
     if (tree) tree.update(element); else tree = create(element);
@@ -164,7 +192,7 @@ try {
     await act(async () => H.change({kind: 'peers', peers: [{ id: 'peer', name: 'Qyveil-REMOTE' }]}));
   };
   await render();
-  const full = 'cryptlink://ratchet?packet=' + 'abcdef0123456789'.repeat(100);
+  const full = 'cryptlink://message?packet=' + 'abcdef0123456789'.repeat(100);
   assert.ok(shortLink(full).length < 45); assert.ok(shortLink(full).includes(' … '));
   assert.ok(shortLink(full).startsWith(full.slice(0, 22))); assert.ok(shortLink(full).endsWith(full.slice(-10)));
   assert.equal(qrCount(), 0, 'creating a message must not open QR');
@@ -178,7 +206,7 @@ try {
   await tap('out-qr-toggle');
   assert.equal(qrCount(), 0); assert.equal(timers.size, 0); assert.equal(H.awake.size, 0);
   await tap('out-qr-toggle');
-  link = 'cryptlink://ratchet?packet=test-B'; await render();
+  link = 'cryptlink://message?packet=test-B'; await render();
   assert.equal(qrCount(), 0, 'a new outgoing packet requires a new QR choice');
   await tap('out-qr-toggle'); await emit('background'); await emit('active');
   assert.equal(qrCount(), 0, 'backgrounded QR must not reopen itself');
@@ -306,18 +334,50 @@ try {
   assert.equal(find('pair-accept'),undefined,'saved contacts skip intro Continue');
   assert.ok(find('pair-peer-aaaaaaaa')); assert.ok(find('pair-add'));
   assert.equal(find('pair-start'),undefined,'pairing method choices are not on contact overview');
-  await tap('pair-add'); assert.ok(find('pair-start')); assert.ok(find('pair-join'));
+  await tap('pair-add'); assert.ok(find('pair-qr'));
+  await tap('pair-qr'); assert.ok(find('pair-start')); assert.ok(find('pair-join'));
   assert.equal(find('pair-peer-aaaaaaaa'),undefined);
-  await tap('pair-back'); await tap('pair-peer-aaaaaaaa');
+  await tap('pair-back'); await tap('pair-back'); await tap('pair-peer-aaaaaaaa');
   assert.equal(find('mode-send').props.accessibilityLabel,'Encrypt');
   assert.equal(find('mode-receive').props.accessibilityLabel,'Decrypt');
   assert.equal(find('mode-send').props.accessibilityRole,'tab');
-  assert.equal(find('mode-send').props.accessibilityState.selected,true);
+  assert.equal(find('mode-send').props.accessibilityState.selected,false);
   assert.equal(find('mode-receive').props.accessibilityState.selected,false);
+  assert.equal(find('pair-text'),undefined,'contact opens with both composer tabs collapsed');
+  await tap('mode-send');
+  assert.equal(find('mode-send').props.accessibilityState.selected,true);
   assert.equal(find('pair-send-panel').type,'View','send fields have no padded outer card');
   assert.equal(find('pair-composer').findAll(n=>n.type==='Card').length,0);
+  assert.equal(find('pair-composer-capsule').props.style.alignItems,'flex-end');
+  assert.equal(find('pair-send').type,'Pressable','plane is an accessible icon button');
+  assert.equal(find('pair-send').props.accessibilityLabel,'Encrypt');
+  assert.equal(find('pair-send').props.disabled,true,'empty draft cannot be encrypted');
+  const attachmentPicker = () => tree.root.find(n => typeof n.type === 'function' && n.type.name === 'LocationAttachment');
+  H.nextImage = {base64:'AAEC',width:1600,height:900};
+  await act(async()=>attachmentPicker().props.onImage('library'));
+  assert.ok(find('composer-attachment'));
+  assert.equal(find('pair-text'),undefined,'attachment replaces the input inside the capsule');
+  assert.equal(find('pair-text-remaining'),undefined,'plaintext counter is not shown for media');
+  assert.equal(find('pair-send').props.disabled,false);
+  assert.ok(find('pair-composer-capsule').findAll(n=>n.props.testID==='composer-attachment-remove').length);
+  await tap('composer-attachment-remove'); assert.ok(find('pair-text'));
+  H.nextImage = null;
+  const voiceModal = () => tree.root.find(n => typeof n.type === 'function' && n.type.name === 'VoiceRecordingModal');
+  assert.equal(voiceModal().props.useLabel,'Use recording');
+  const sendsBeforeVoice = H.operations.filter(o=>o.operation==='Send').length;
+  await act(async()=>voiceModal().props.onUse({base64:'AAEC',name:'private-recording.m4a',voice:true,duration:75}));
+  await act(async()=>voiceModal().props.onClose());
+  assert.ok(find('composer-attachment'),'recording remains staged after recording modal closes');
+  const attachmentText = find('composer-attachment').findAllByType('AppText').map(n=>n.props.children).join(' ');
+  assert.ok(attachmentText.includes('Voice message'));
+  assert.ok(!attachmentText.includes('private-recording.m4a'),'voice filename is hidden');
+  assert.equal(H.operations.filter(o=>o.operation==='Send').length,sendsBeforeVoice,'using recording does not send it automatically');
+  await tap('composer-attachment-remove'); assert.ok(find('pair-text'));
+  assert.equal(find('pair-send').props.disabled,true);
   assert.equal(find('pair-renew-keys'),undefined,'renewal is not a primary message action');
   await act(async () => find('pair-text').props.onChangeText('Keep this unsent draft'));
+  assert.equal(find('pair-send').props.disabled,false);
+  assert.equal(find('pair-text-remaining').props.children,700-'Keep this unsent draft'.length);
   await tap('mode-receive'); await tap('mode-send');
   assert.equal(find('pair-text').props.value,'Keep this unsent draft');
   H.failSend = true; await tap('pair-send');
@@ -335,7 +395,8 @@ try {
     assert.ok(sendComposer.findAll(n=>n.props.testID===testID).length,`${testID} belongs to the lower composer`);
   const hostOrder=tree.root.findAll(n=>typeof n.type==='string');
   assert.ok(hostOrder.indexOf(find('pair-messages'))<hostOrder.indexOf(sendComposer),'conversation appears before all composer controls');
-  assert.ok(sendComposer.findAll(n=>n.props.testID==='pair-message-preview').length,'encrypted output and transfer choices stay below the conversation');
+  assert.ok(find('pair-messages').findAll(n=>n.props.testID==='transfer-sent-f-actions').length,
+    'ciphertext transfer choices belong to the sent message, not the composer');
   assert.equal(find('pair-history-scroll').findAll(n=>n.props.testID==='pair-composer').length,0,
     'composer must be outside the scrolling history');
   assert.ok(find('pair-composer-dock').findAll(n=>n.props.testID==='pair-composer').length,'controls belong to the fixed sibling dock');
@@ -355,18 +416,20 @@ try {
   assert.equal(find('pair-composer-scroll').props.contentContainerStyle.paddingBottom,12,'no tab/safe-area gap above an open keyboard');
   H.keyboardVisible=false;
   await act(async()=>find('pair-conversation-layout').props.onLayout({nativeEvent:{layout:{height:600}}}));
-  assert.equal(find('pair-message-preview').props.children,shortLink('cryptlink://ratchet?packet='+encodeURIComponent(packet)));
-  assert.equal(find('pair-message-copy'),undefined,'message sending has no separate Copy button');
-  assert.equal(find('pair-message-share'),undefined,'methods are hidden until Send is opened');
-  await tap('pair-message-send-menu');
-  await tap('pair-message-share');
-  assert.equal(H.shared,'cryptlink://ratchet?packet='+encodeURIComponent(packet),'Share must carry the full packet for the iPhone share menu');
+  assert.equal(find('pair-message-preview'),undefined,'no obsolete duplicate ciphertext output in the composer');
+  assert.equal(find('transfer-sent-f-copy'),undefined,'iPhone uses Copy in the share menu');
+  const beforeResend=H.operations.filter(o=>o.operation==='Resend').length;
+  await tap('transfer-sent-f-share');
+  assert.equal(H.shared,'cryptlink://message?packet='+encodeURIComponent(packet),'Share must carry the full packet for the iPhone share menu');
+  assert.equal(H.operations.filter(o=>o.operation==='Resend').length,beforeResend+1,'transfer retrieves existing ciphertext on demand');
+  assert.equal(H.operations.filter(o=>o.operation==='Read').length,0,'sharing ciphertext must never decrypt');
+  assert.equal(find('transfer-sent-f-actions').props.style.display,'none','started transfer collapses the quick-action row');
   H.os='web'; await screen();
-  assert.ok(find('pair-message-copy'),'web retains its separate Copy button');
-  await tap('pair-message-copy');
-  assert.equal(H.copied,'cryptlink://ratchet?packet='+encodeURIComponent(packet),'web Copy carries the full packet');
+  assert.ok(find('transfer-sent-f-copy'),'web retains its separate Copy button');
+  await tap('transfer-sent-f-copy');
+  assert.equal(H.copied,'cryptlink://message?packet='+encodeURIComponent(packet),'web Copy carries the full packet');
   H.os='ios'; await screen();
-  assert.equal(find('pair-message-copy'),undefined,'iPhone uses Copy in the share menu instead');
+  assert.equal(find('transfer-sent-f-copy'),undefined,'iPhone uses Copy in the share menu instead');
   await tap('mode-receive');
   await act(async () => find('pair-import-link-input').props.onChangeText(packet.replace(id,'bbbbbbbb22222222')));
   await imports();
@@ -380,30 +443,33 @@ try {
   assert.equal(H.operations.filter(o=>o.operation==='Read').length,0,'import must never decrypt');
   const readers=()=>tree.root.findAllByType('LabReader');
   assert.ok(readers().some(n=>n.props.receipt==='received-fixture'),'explicit reader remains available');
-  assert.match(find('pair-origin-received-fixture').props.accessibilityLabel,/^\d{2}:\d{2} · Incoming · Unopened$/,'local receive timestamp precedes the incoming label');
+  assert.match(find('pair-origin-received-fixture').props.accessibilityLabel,/^\d{2}:\d{2} · Other side · Received$/,'local receive timestamp precedes the incoming label');
+  assert.ok(find('message-unread-received-fixture'),'unread incoming message has the separate localized marker');
   assert.match(readers().find(n=>n.props.receipt==='received-fixture').props.localTime,/Received locally: \d{2}:\d{2}/);
   assert.equal(find('pair-origin-received-fixture').props.accessibilityHint,'Received locally');
   assert.ok(find('pair-composer').findAll(n=>n.props.testID==='pair-import-link-input').length,'receive input stays in the lower composer too');
   const byTime=['received-fixture','sent-fixture'].sort((a,b)=>peer.message_times[a]-peer.message_times[b]);
   assert.deepEqual(readers().map(n=>n.props.receipt),byTime,'actual parent mixes received and sent cards oldest first');
   assert.equal(find('pair-delete-receiv'),undefined);
-  assert.equal(find('pair-resend-sent-f'),undefined);
+  const sentTransfers=()=>readers().find(n=>n.props.receipt==='sent-fixture').props.transferActions;
+  assert.equal(sentTransfers().props.messageId,'sent-fixture','re-sharing ciphertext is available through the reader menu even when hidden');
   const sentReader=()=>readers().find(n=>n.props.receipt==='sent-fixture');
   await act(async()=>sentReader().props.onVisibilityChange(true));
-  assert.ok(find('pair-resend-sent-f')); assert.ok(find('pair-delete-sent-f'));
-  assert.ok(sentReader().findAll(n=>n.props.testID==='pair-resend-sent-f').length,'Share belongs to its message card');
+  assert.ok(find('pair-delete-sent-f'));
+  assert.equal(sentTransfers().props.contactId,id,'transfer menu is bound to its own contact');
   assert.ok(sentReader().findAll(n=>n.props.testID==='pair-delete-sent-f').length,'Delete belongs to its message card');
   await act(async()=>sentReader().props.onVisibilityChange(false));
-  assert.equal(find('pair-resend-sent-f'),undefined); assert.equal(find('pair-delete-sent-f'),undefined);
+  assert.equal(find('pair-delete-sent-f'),undefined);
   const receivedReader=()=>readers().find(n=>n.props.receipt==='received-fixture');
   await act(async()=>receivedReader().props.onVisibilityChange(true));
   assert.ok(find('pair-delete-receiv'));
   await act(async()=>receivedReader().props.onVisibilityChange(false));
   assert.equal(find('pair-delete-receiv'),undefined,'previously opened is not enough; text must currently be visible');
-  assert.equal(find('pair-back').props.accessibilityLabel,'Back to contacts');
-  assert.equal(find('pair-connection-manage').props.accessibilityLabel,'Manage contact');
-  assert.deepEqual(find('pair-back').parent.children.filter(n=>n.props?.testID).map(n=>n.props.testID),
-    ['pair-back','pair-connection-manage'],'Contacts is left and Manage contact is right in the top row');
+  assert.equal(find('pair-back').props.accessibilityLabel,'Back: Contacts');
+  assert.equal(find('pair-connection-manage').props.accessibilityLabel,'Manage');
+  assert.equal(find('pair-back').parent.props.style.alignItems,'flex-start','Contacts stays left');
+  assert.equal(find('pair-connection-manage').props.style.at(-1).alignSelf,'flex-end','Manage stays right');
+  assert.equal(find('pair-sticky-navigation').children[1].props.testID,'pair-call','Call stays between the equal-width side columns');
   await act(async()=>receivedReader().props.onVisibilityChange(true));
   const hidesBeforeManagement=H.readHides;
   await tap('pair-connection-manage');
@@ -422,7 +488,7 @@ try {
   assert.equal(find('mode-send').props.accessibilityLabel,'Verschlüsseln');
   assert.equal(find('mode-receive').props.accessibilityLabel,'Entschlüsseln');
   assert.equal(find('mode-receive').props.accessibilityState.selected,true,'back preserves Receive mode');
-  assert.equal(find('pair-connection-manage').props.accessibilityLabel,'Kontakt verwalten');
+  assert.equal(find('pair-connection-manage').props.accessibilityLabel,'Verwalten');
   await tap('mode-send');
   await act(async () => find('pair-text').props.onChangeText('Draft survives same-contact deeplink'));
   await tap('pair-connection-manage');
@@ -447,7 +513,10 @@ try {
   const otherId='cccccccc33333333';
   const other={...peer,id:otherId,name:'Other fixture peer',pending:[],archives:[],outbox:[],message_times:{}};
   H.peers.push(other);
-  await tap('pair-back'); await tap('pair-reload'); await tap('pair-peer-aaaaaaaa');
+  await tap('pair-back');
+  await act(async()=>find('pair-history-scroll').props.refreshControl.props.onRefresh());
+  assert.ok(find('pair-peer-cccccccc'),'pull-to-refresh loads new contacts');
+  await tap('pair-peer-aaaaaaaa');
   await tap('mode-receive');
   const otherPacket=packet.replace(id,otherId);
   const beforeRouteImports=H.operations.filter(o=>o.operation==='Import').length;
@@ -496,9 +565,9 @@ try {
   }));});
   await tap('nearby-receive');await tap('nearby-offer-rx');
   const pairingReceiver=H.change;
-  await act(async()=>pairingReceiver({kind:'packet',packet:'cryptlink://ratchet?packet='+encodeURIComponent(bundle('offer'))}));
+  await act(async()=>pairingReceiver({kind:'packet',packet:'cryptlink://message?packet='+encodeURIComponent(bundle('offer'))}));
   assert.equal(tree.root.findAllByType(PairScanner).length,0,'message-channel packets cannot enter pairing');
-  await act(async()=>pairingReceiver({kind:'pairing',packet:'cryptlink://ratchet?packet='+encodeURIComponent(bundle('offer'))}));
+  await act(async()=>pairingReceiver({kind:'pairing',packet:'cryptlink://message?packet='+encodeURIComponent(bundle('offer'))}));
   assert.deepEqual(verifies,[],'network receipt cannot confirm identity');
   assert.equal(tree.root.findAllByType('Modal').length,1,'staging must keep receiving modal alive for ACK');
   assert.equal(tree.root.findAllByType('QRCode').length,0,'never display a proof of the received unverified bundle');
@@ -579,7 +648,7 @@ try {
   await act(async()=>find('transfer-setting-local').props.onValueChange(false));
   assert.equal(H.transfers.local,true,'failed persistence does not turn a method off');
   H.failSettings=false;
-  await tap('transfer-onepager');assert.equal(H.openedURL,'https://qyveil.com');
+  assert.equal(find('transfer-onepager'),undefined,'website help moved to Settings');
   await act(async()=>tree.unmount());tree=null;
   const methods=transferPreferences({qr:false,local:false,audio:true});
   const t=(_de,en)=>en;
@@ -606,7 +675,7 @@ try {
   assert.ok(find('prefs-share'));assert.ok(find('prefs-copy'));assert.ok(find('prefs-audio'));
   assert.equal(find('prefs-qr-toggle'),undefined);assert.equal(find('prefs-nearby'),undefined);
   await act(async()=>tree.unmount());tree=null;
-  const audioLink='cryptlink://ratchet?packet='+encodeURIComponent(JSON.stringify({domain:'qyveil-messages-mls3',version:3,suite:82,body:'x'.repeat(1200)}));
+  const audioLink='cryptlink://message?packet='+encodeURIComponent(JSON.stringify({domain:'qyveil-messages-mls3',version:3,suite:82,body:'x'.repeat(1200)}));
   const audioReceived=[];
   await act(async()=>{tree=create(React.createElement(AudioTransfer,{t,testID:'audio-rx',onReceive:s=>audioReceived.push(s)}));});
   await tap('audio-rx');assert.ok(find('audio-rx-stop'));const audioEvent=H.audioEvent;
@@ -650,7 +719,7 @@ try {
   console.log('PASS: explicit QR choice, close/reopen, packet/focus/background reset, unchanged Share/Copy, nearby success/failure/cancelled receipt and timer/wake cleanup. Mocked platform only.');
   console.log('PASS: paste, complete-QR-only and immediate one-shot nearby handoff without Use/Open, receipt lifetime and stale receiver rejection. Mocked transport only.');
   console.log('PASS: actual parent modes, DE/EN labels/icons, intro skip/empty/error/lock, separate Add, draft preservation, idempotent send failure/success, full-payload copy, wrong-peer/automatic ciphertext-only import, explicit reader and separate contact management, renewal output, back/deeplink/lock navigation and delete-confirmation cleanup. Mocked engine/platform, not a signed-device test.');
-  console.log('PASS: marker geometry refreshes on duplicate frames, stale expiry is rejected and absent detection expires; Share again/Delete require current plaintext visibility and disappear on hide/unmount.');
+  console.log('PASS: marker geometry refreshes on duplicate frames, stale expiry is rejected and absent detection expires; Delete requires current plaintext visibility; ciphertext re-sharing is bound to its contact/message independently.');
 } finally {
   if (tree) await act(async () => tree.unmount());
   globalThis.setInterval = originalSet; globalThis.clearInterval = originalClear;

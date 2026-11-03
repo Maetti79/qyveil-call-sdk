@@ -1,3 +1,6 @@
+require_relative 'verify_native_package'
+QyveilNativePackage.verify!(__dir__)
+
 Pod::Spec.new do |s|
   s.name = 'QyveilRatchetProbe'
   s.version = '0.1.0'
@@ -15,11 +18,12 @@ Pod::Spec.new do |s|
   # APNs loc-key resolves from the application's main localized resources.
   s.resources = 'Resources/**/*.strings'
   s.vendored_frameworks = 'QyveilOlm.xcframework'
-  s.preserve_paths = 'include/*', 'THIRD_PARTY_NOTICES.txt', 'build-evidence.json', 'rust-licenses/**/*', 'audio/module.modulemap'
+  s.preserve_paths = 'include/*', 'THIRD_PARTY_NOTICES.txt', 'build-evidence.json', 'verify_native_package.rb', 'rust-licenses/**/*', 'audio/module.modulemap'
   s.resource_bundles = {
+    'QyveilWalletRecovery' => ['Resources/bip39-english.txt'],
     'QyveilRatchetNotices' => ['LICENSE', 'THIRD_PARTY_NOTICES.txt', 'rust-licenses', 'audio/CYRINX-LICENSE.txt', 'audio/NOTICE', 'audio/kissfft/COPYING', 'audio/kissfft/BSD-3-Clause.txt']
   }
-  s.frameworks = 'Security', 'Foundation', 'CryptoKit', 'MultipeerConnectivity', 'UIKit', 'AVFoundation', 'UserNotifications'
+  s.frameworks = 'Security', 'Foundation', 'CryptoKit', 'MultipeerConnectivity', 'UIKit', 'AVFoundation', 'UserNotifications', 'BackgroundTasks'
   s.libraries = 'sqlite3'
   s.swift_version = '5.9'
   s.pod_target_xcconfig = {

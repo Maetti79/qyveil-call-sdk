@@ -16,7 +16,8 @@ const dir = await mkdtemp(path.join(tmpdir(), 'qyveil-reader-children-'));
 let tree;
 try {
   const stubs = {
-    'react-native': `export const Image='Image',View='View',Linking={};`,
+    'react-native': `export const Image='Image',View='View',Pressable='Pressable',Linking={},StyleSheet={create:x=>x},useColorScheme=()=> 'dark';`,
+    '@expo/vector-icons': `export const Feather='Feather';`,
     './ImageMagnifier': `export const MagnifyButton='Magnify',BrowserImageZoom='ImageZoom';`,
     './MessageProtectionBadges': `export const MessageProtectionBadges='Protection';`,
     'expo-router': `import React from 'react';export const useFocusEffect=fn=>React.useEffect(fn,[fn]);`,
@@ -24,7 +25,11 @@ try {
       export const currentRead=()=>()=>true,beginRead=()=>()=>true,readDeadline=()=>({expired:()=>false}),
       watchRead=fn=>{s.hides.add(fn);return()=>s.hides.delete(fn)},hideRead=()=>{for(const fn of s.hides)fn()};`,
     '@/lib/ratchet-lab': `export const labInspect=async()=>({protection_version:1,one_time:false,password_protected:false,tap_required:false}),
-      labRead=async()=>JSON.stringify({text:globalThis.__readerChildren.text}),labReadAutomatic=labRead;`,
+      labRead=async()=>JSON.stringify({text:globalThis.__readerChildren.text}),labReadAutomatic=labRead;
+      export const labRequest=async request=>{
+        if(request.operation==='Inspect')return labInspect();
+        throw new Error('Unexpected reader operation: '+request.operation);
+      };`,
     '@/lib/ratchet-read-text': `export const ratchetReadDetails=()=>'';`,
     './ui': `export const AppText='Text',Notice='Notice';`,
     './TappableMessageCard': `import React from 'react';export function TappableMessageCard(props){
@@ -36,10 +41,12 @@ try {
     '@/lib/read-with-password': `export const readWithPassword=async fn=>JSON.parse(await fn());`,
     '@/hooks/useReaderVisibility': `export const useReaderVisibility=()=>{};`,
     'expo-clipboard': `export const setStringAsync=async()=>{};`,
-    '@/lib/image-attachments/message': `export const isImageMessage=()=>globalThis.__readerChildren.kind!=='text',readImage=async()=>({base64:'AQID',width:1,height:1});`,
-    '@/lib/file-attachments/message': `export const isFileMessage=()=>globalThis.__readerChildren.kind==='file',readFileMessage=async()=>({base64:'AQID',name:'example.pdf',size:3});`,
+    '@/lib/image-attachments/message': `export const isImageMessage=()=>globalThis.__readerChildren.kind==='image',readImage=async()=>({base64:'AQID',width:1,height:1,name:'fixture-image.jpg'});`,
+    '@/lib/file-attachments/message': `export const isFileMessage=()=>['file','voice'].includes(globalThis.__readerChildren.kind),readFileMessage=async()=>({base64:'AQID',name:globalThis.__readerChildren.kind==='voice'?'2026-10-27_120000_16.m4a':'example.pdf',size:3,type:globalThis.__readerChildren.kind==='voice'?'audio/mp4':'application/pdf'});`,
     '@/lib/image-attachments/store': `export const removeImages=async()=>{};`,
     './FileExportAction': `export const FileExportAction='FileExport';`,
+    './BrowserVoicePlayback': `export const BrowserVoicePlayback='VoicePlayback';`,
+    './BrowserFilePreview': `export const BrowserFilePreview='FilePreview';`,
     './OpenLocation': `export const OpenLocation='Location';`,
     '@/lib/location-message': `export const locationMapUrl=()=>null;`,
   };
@@ -70,6 +77,8 @@ try {
   });
   for (const kind of ['image', 'file']) {
     state.kind = kind;
+    assert.equal(tree.root.findAllByType('Image').length, 0, 'Closed cards do not reveal an image');
+    assert.equal(tree.root.findAllByProps({ testID: 'file-summary' }).length, 0, 'Closed cards do not reveal a file type');
     await act(async () => tree.root.findByType('Card').props.onToggle());
     const action = tree.root.findByType('Card').props.exportAction;
     assert.equal(action.type, 'FileExport', `${kind} exposes save action to menu`);
@@ -82,7 +91,7 @@ try {
       await act(async () => tree.root.findByType('Magnify').props.onPress());
     } else assert.equal(tree.root.findAllByType('Magnify').length, 0, 'files have no magnifier');
     await action.props.onExport();
-    assert.equal(state.downloads.at(-1), kind === 'file' ? 'example.pdf' : 'Qyveil-image.jpg');
+    assert.equal(state.downloads.at(-1), kind === 'file' ? 'example.pdf' : 'fixture-image.jpg');
     globalThis.document.hidden = true;
     await assert.rejects(action.props.onExport, /no longer visible/);
     globalThis.document.hidden = false;
@@ -91,6 +100,16 @@ try {
     assert.equal(tree.root.findByType('Card').props.exportAction, undefined);
     await assert.rejects(action.props.onExport, /no longer visible/);
   }
+  state.kind = 'voice';
+  await act(async () => tree.root.findByType('Card').props.onToggle());
+  assert.equal(tree.root.findAllByType('VoicePlayback').length, 1);
+  const visibleLabels = tree.root.findAllByType('Text').map(node =>
+    React.Children.toArray(node.props.children).filter(value => typeof value === 'string' || typeof value === 'number').join('')
+  ).join('\n');
+  assert.ok(!visibleLabels.includes('2026-10-27_120000_16.m4a'), 'Open voice presentation does not reveal a filename');
+  assert.equal(tree.root.findByType('VoicePlayback').props.name, undefined, 'Player receives no display filename');
+  await act(async () => tree.root.findByType('Card').props.onToggle());
+  assert.equal(tree.root.findAllByType('VoicePlayback').length, 0, 'Concealed cards reveal neither voice player nor type');
   console.log('PASS: real BrowserLabReader closed/open/reclosed children contain no raw View text, including empty strings.');
   console.log('PASS: image/file Save as is menu-only, downloads with a filename, and rejects hidden/concealed exports.');
 } finally {

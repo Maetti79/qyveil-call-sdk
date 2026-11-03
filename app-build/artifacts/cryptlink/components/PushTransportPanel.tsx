@@ -60,7 +60,7 @@ export function usePushTransport({ production, unlocked, contactId }: { producti
     if (!live) { epoch.current++; setRunning(false); setView(null); return; }
     let stop: (() => void) | undefined; let unsubscribe: (() => void) | undefined;
     try {
-      stop = transportService.start();
+      stop = transportService.start(true);
       unsubscribe = transportService.subscribe(() => reload());
       setRunning(true); setUnavailable(false);
     } catch (e) {

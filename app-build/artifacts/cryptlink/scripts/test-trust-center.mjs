@@ -15,10 +15,35 @@ assert.deepEqual(audit.scanners.dependencies.raw, { critical: 0, high: 6, modera
 assert.deepEqual(audit.scanners.dependencies.unique, { critical: 0, high: 4, moderate: 3 });
 const cargo = await readFile(new URL('crypto/olm-qualification/Cargo.toml', root), 'utf8');
 const version = cargo.match(/openmls = \{ version = "=([^"]+)"/)[1];
-assert.doesNotMatch(html, /\bOlm\b|vodozemac|mls-rs|upstreamAudit|cryptoDetails|QYVEIL-1\.0\.1|Older authenticated storage|Alte authentifizierte Speicherstände/i,
-  'Public HTML, including unused overrides, must not ship obsolete engine/history copy');
+assert.doesNotMatch(html, /\bOlm\b|vodozemac|mls-rs|upstreamAudit|cryptoDetails|Older authenticated storage|Alte authentifizierte Speicherstände/i,
+  'Public HTML must not describe obsolete engines as current; historical audit IDs may be catalogued separately');
 for (const lang of ['de', 'en']) {
   const text = context.T[lang].trDoc;
+  const current = text.split(lang === 'de' ? '<h2>Historie' : '<h2>History')[0];
+  for (const token of ['2026', 'QYVEIL-SECURITY-REVIEW-2026-10-27.md',
+    '16', '17', '62', 'PASS']) {
+    assert.ok(current.includes(token), `${lang}: current review evidence ${token}`);
+  }
+  assert.ok(current.includes(lang === 'de' ? 'MITTEL' : 'MEDIUM') ||
+    (lang === 'de' && /mittler/i.test(current)), 'finding severity is visible');
+  assert.ok(current.includes(lang === 'de' ? '27. Oktober' : '27 October'));
+  for (const token of ['Express 5.3.0', 'body-parser 2.4.0', 'GHSA-27r3-jxmh-p828',
+    '100 KiB', '8 KiB', '15', '12', 'Zod', 'Rust']) {
+    assert.ok(current.includes(token), `${lang}: parser remediation evidence ${token}`);
+  }
+  assert.doesNotMatch(current, /Offener Server-Abhängigkeitsbefund|Open server dependency finding/);
+  assert.ok(current.includes(lang === 'de' ? 'Einmal-Datei' : 'one-time file'));
+  assert.ok(current.includes(lang === 'de' ? 'Quellcode korrigiert' : 'corrected in source'),
+    'C-01 source remediation must be distinct from native release assurance');
+  assert.ok(current.includes(lang === 'de' ? 'kein neuer iPhone-Pass' : 'no rebuilt native archive'),
+    'host/core checks cannot imply rebuilt native binaries or new device passes');
+  assert.ok(current.includes(lang === 'de' ? 'konfiguriert' : 'configured'));
+  assert.ok(/audio/i.test(current) && /video/i.test(current),
+    'working call types documented');
+  assert.doesNotMatch(current, /checks:<\/strong> pending|Zielprüfungen:<\/strong> ausstehend/i);
+  const matrix = context.T[lang].ftBlock;
+  assert.equal((matrix.match(/scope="row"/g) ?? []).length, 8, 'seven communication types plus payments');
+  assert.ok(matrix.includes('ML-KEM-768') && matrix.includes('ML-DSA-44'));
   for (const key of ['nQuantum', 'pqLink', 'pqEy', 'pqH', 'pqStatus', 'pqNowH', 'pqNow', 'pqHybridH', 'pqHybrid', 'pqChangesH', 'pqChanges', 'pqNextH', 'pqNext', 'pqDate', 'pqEvidence']) {
     assert.ok(context.T[lang][key]?.length, `${lang}: missing post-quantum translation ${key}`);
     assert.ok(html.includes(`data-t="${key}"`), `${key} must be visible on the page`);
@@ -30,7 +55,9 @@ for (const lang of ['de', 'en']) {
   assert.ok(context.T[lang].pqStatus.includes(lang === 'de' ? 'Post-Quantum-Signaturen' : 'post-quantum signatures'));
   const summary = Object.entries(context.T[lang]).filter(([key]) => key.startsWith('pq')).map(([, value]) => value).join(' ');
   assert.doesNotMatch(summary, /experiment|audit.*needed|prüfung.*ausstehend/i, 'Product summary must not reintroduce experimental-use notices');
-  assert.doesNotMatch(text + summary, /65100|0\.56\.0|0\.26\.0|Ed25519|AES-128-GCM/, 'Obsolete prototype parameters must not describe current messaging');
+  const messagingText = text.replace(/<h3 id="trust-wallet">[\s\S]*?(?=<\/details>)/, '');
+  assert.ok(text.includes('Ed25519'), 'current wallet disclosure identifies classical Stellar signatures');
+  assert.doesNotMatch(messagingText + summary, /65100|0\.56\.0|0\.26\.0|Ed25519|AES-128-GCM/, 'Obsolete prototype parameters must not describe current messaging');
   assert.ok(html.includes('id="quantum"') && html.includes('href="#quantum"'));
   assert.ok(text.includes(app.version), 'App version must match project');
   assert.ok(text.includes(lang === 'de' ? 'noch nicht veröffentlicht' : 'has not been released'));

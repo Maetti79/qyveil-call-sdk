@@ -72,10 +72,29 @@ assert.notEqual(list[0].name, 'not committed');
 const other = new wasm.BrowserLab(true);
 const peer = value => JSON.parse(other.request(JSON.stringify(value)));
 try {
+  const previousSaves = saves, previousSnapshot = saved.get('messages-pq3');
+  failSave = true;
+  for (const operation of ['FileStatus', 'ControlStatus']) {
+    const status = await request({ operation });
+    assert.equal(status.error, undefined);
+    assert.deepEqual(JSON.parse(status.result), operation === 'FileStatus'
+      ? { pending_file_version: 1 } : { control_processing_version: 1 });
+  }
+  assert.equal(saves, previousSaves, 'capability checks must not attempt snapshot writes');
+  assert.equal(saved.get('messages-pq3'), previousSnapshot);
+  failSave = false;
   const answer = peer({ operation: 'Join', bundle: offered.bundle });
   const accepted = JSON.parse((await request({ operation: 'Answer', id: offered.id, bundle: answer.bundle })).result);
   peer({ operation: 'Confirm', id: offered.id, code: accepted.code });
   await request({ operation: 'Confirm', id: offered.id, code: accepted.code });
+  const statusSaves = saves, statusSnapshot = saved.get('messages-pq3');
+  failSave = true;
+  const renewalStatus = await request({ operation: 'RenewalStatus', id: offered.id });
+  assert.equal(renewalStatus.error, undefined);
+  assert.equal(JSON.parse(renewalStatus.result).renewal_reservation_version, 2);
+  assert.equal(saves, statusSaves, 'reservation status must not attempt a storage write');
+  assert.equal(saved.get('messages-pq3'), statusSnapshot);
+  failSave = false;
   let n = 0;
   for (const once of [false,true]) for (const password of [false,true]) {
     const { packet } = peer({ operation: 'Send', id: offered.id, operation_id: (++n).toString(16).padStart(32,'0'),
@@ -98,4 +117,4 @@ try {
     if(once)assert.ok((await request(inspect)).error);
   }
 } finally { other.free(); }
-console.log('PASS: real-WASM worker commit boundary, failed writes, read-only inspection without any snapshot writes, exact protection-only output for all combinations and consumed-once rejection.');
+console.log('PASS: real-WASM worker commit boundary, failed writes, read-only inspection/capability checks without snapshot writes, exact protection-only output for all combinations and consumed-once rejection.');

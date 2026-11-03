@@ -72,6 +72,11 @@ export async function finishPanicCleanup(english:boolean,assertActive:()=>void) 
   const {pauseTransportForPanic}=await import('./transport/service');
   await pauseTransportForPanic();
   assertActive();
+  // Remove local avatars before clearing the protected messages. If cleanup
+  // fails, the pending Panic action remains retryable; no silent remnants.
+  const {clearContactAvatars}=await import('./contact-avatars');
+  await clearContactAvatars();
+  assertActive();
   if(Platform.OS==='web'){
     const {labRequest}=await import('./ratchet-lab');
     await labRequest({operation:'PanicClear',name_prefix:english?'Contact':'Kontakt'},true);

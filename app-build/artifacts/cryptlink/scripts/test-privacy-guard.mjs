@@ -41,14 +41,14 @@ for (const scenario of ['web', 'missing', 'ready', 'ready-fails', 'hide-fails'])
     assert.equal(hides, scenario === 'web' ? 0 : 2);
     if (scenario === 'hide-fails') await assert.rejects(api.requirePrivacy, /Kein unsicherer Ersatzmodus/);
   }
-  for (const seconds of [1, 15, 30]) {
+  for (const seconds of [1, 2, 5, 10, 15, 30, 60, 120, 300]) {
     const d = api.readDeadline(0, 1000, seconds);
     assert.equal(d.expired(seconds * 1000 - 1, 1000), false);
     assert.equal(d.expired(seconds * 1000, 1000), true);
     assert.equal(d.expired(0, 1000 + seconds * 1000), true);
     assert.equal(d.expired(0, 999), true);
   }
-  for (const invalid of [0, 31, 1.5, NaN, '15']) assert.throws(() => api.readDeadline(0, 0, invalid));
+  for (const invalid of [-1, 0, 301, 1.5, NaN, Infinity, '15']) assert.throws(() => api.readDeadline(0, 0, invalid));
 }
 // Source tripwires complement tests above; they do not compile or execute Swift.
 const swift = readFileSync(new URL('../modules/cryptlink-guard/ios/CryptLinkPrivacyModule.swift', import.meta.url), 'utf8');
@@ -56,14 +56,17 @@ const view = readFileSync(new URL('../modules/cryptlink-guard/ios/CryptLinkPriva
 assert.match(swift, /willResignActiveNotification/);
 assert.match(swift, /willDeactivateNotification/);
 assert.match(swift, /capturedDidChangeNotification/);
-assert.match(swift, /\(1\.\.\.30\)\.contains\(seconds\)/);
+assert.match(swift, /\(1\.\.\.300\)\.contains\(seconds\)/);
 assert.match(swift, /token = nil \/\/ One-shot/);
 assert.match(view, /GuardClock.now \+ Double\(seconds\)/);
 assert.match(view, /forMode: \.common/);
 assert.match(view, /content\.text = nil/);
 assert.match(view, /content\.font = \.systemFont\(ofSize: 16, weight: \.regular\)/);
 assert.match(view, /backgroundColor = \.clear/);
-assert.match(swift, /Events\("onVisibility", "onContentHeight"\)/);
+const viewEvents = swift.match(/Events\("onVisibility"[^)]*\)/)?.[0] ?? '';
+for (const event of ['onVisibility', 'onContentHeight', 'onMediaConsumed']) {
+  assert.ok(viewEvents.includes(`"${event}"`), `Native privacy view exposes ${event}`);
+}
 assert.match(view, /onContentHeight\(\["height": Double\(height\)\]\)/);
 assert.match(view, /let height = max\(24, contentHeight\)/);
 assert.doesNotMatch(view, /UIScrollView/);

@@ -16,7 +16,7 @@ assert.doesNotMatch(store.slice(store.indexOf('enum NativePinAttempts')), /Date\
 assert.match(store, /\[0, 0, 5, 60, 1800, 7200, 43200\]/);
 assert.match(store, /kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly/);
 const lab = await read('modules/qyveil-ratchet-probe/ios/IsolatedRatchetLab.swift');
-assert.match(lab, /PinMessageStore\.open\(record, pin: pin\)/);
+assert.match(lab, /PinMessageStore\.open\(record, pin: pin, allowPanic: panicLogin, onPanic: \{ usedPanicPIN = true \}\)/);
 assert.match(lab, /guard !requireExisting \|\| record != nil else/);
 assert.match(lab, /promise\.reject\("PIN_COOLDOWN"/);
 assert.match(lab, /NativePinAttempts\.erase\(\)/);

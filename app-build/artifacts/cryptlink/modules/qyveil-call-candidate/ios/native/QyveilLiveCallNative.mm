@@ -21,15 +21,22 @@ static void QEmit(NSDictionary *event) {
 @property(nonatomic,strong) LKRTCFrameCryptorKeyProvider *keys;
 @property(nonatomic,strong) NSMutableArray<LKRTCFrameCryptor *> *cryptors;
 @property(nonatomic,strong) LKRTCAudioTrack *audio;
+@property(nonatomic,strong) LKRTCAudioTrack *remoteAudio;
+@property(nonatomic,strong) LKRTCAudioSessionConfiguration *previousAudioConfiguration;
 @property(nonatomic,strong) LKRTCVideoTrack *video;
 @property(nonatomic,strong) LKRTCVideoTrack *remoteVideo;
 @property(nonatomic,strong) LKRTCCameraVideoCapturer *capturer;
 @property(nonatomic,strong) NSHashTable<QyveilCallVideo *> *views;
 @property(nonatomic) BOOL caller, videoMode, installed, activated, connected, muted, cameraOn;
+@property(nonatomic) BOOL cameraBusy, cameraCapturing, audioSessionActive;
+@property(nonatomic) BOOL systemManaged, systemAudioActive;
+@property(nonatomic) AVCaptureDevicePosition cameraPosition, capturingPosition;
 @property(nonatomic) NSUInteger receivers, generation;
 @property(nonatomic,copy) NSString *callID;
 - (void)stop;
 - (void)render;
+- (void)reconcileCamera;
+- (BOOL)ensureAudioPlayout;
 - (void)command:(NSDictionary *)value done:(void (^)(NSDictionary *, NSString *))done;
 @end
 static QyveilLiveCall *QOwner(void) {
@@ -68,6 +75,8 @@ static QyveilLiveCall *QOwner(void) {
         name:UIApplicationProtectedDataWillBecomeUnavailable object:nil];
     [center addObserver:self selector:@selector(captureChanged:)
         name:UIScreenCapturedDidChangeNotification object:nil];
+    [center addObserver:self selector:@selector(captureChanged:)
+        name:@"QyveilCaptureProtectionChanged" object:nil];
     [center addObserver:self selector:@selector(protectionStop:)
         name:UIApplicationUserDidTakeScreenshotNotification object:nil];
     [center addObserver:self selector:@selector(audioInterrupted:)
@@ -78,10 +87,13 @@ static QyveilLiveCall *QOwner(void) {
   return self;
 }
 - (void)protectionStop:(NSNotification *)notification {
+  if ([notification.name isEqualToString:UIApplicationUserDidTakeScreenshotNotification] &&
+      [NSUserDefaults.standardUserDefaults boolForKey:@"Qyveil.captureProtectionDisabled.v1"]) return;
   dispatch_async(dispatch_get_main_queue(), ^{ if (self.callID.length) [self fail]; });
 }
 - (void)captureChanged:(NSNotification *)notification {
-  if (UIScreen.mainScreen.isCaptured) [self protectionStop:notification];
+  if (![NSUserDefaults.standardUserDefaults boolForKey:@"Qyveil.captureProtectionDisabled.v1"] &&
+      UIScreen.mainScreen.isCaptured) [self protectionStop:notification];
 }
 - (void)audioInterrupted:(NSNotification *)notification {
   if ([notification.userInfo[AVAudioSessionInterruptionTypeKey] unsignedIntegerValue]==AVAudioSessionInterruptionTypeBegan) {
@@ -94,16 +106,28 @@ static QyveilLiveCall *QOwner(void) {
 - (void)stop {
   self.generation++;
   self.activated=NO; self.installed=NO; self.connected=NO;
-  self.audio.isEnabled=NO; self.video.isEnabled=NO;
+  self.audio.isEnabled=NO; self.remoteAudio.isEnabled=NO; self.video.isEnabled=NO;
+  self.cameraBusy=NO; self.cameraCapturing=NO;
   [self.capturer stopCapture];
+  LKRTCAudioSession *audioSession=[LKRTCAudioSession sharedInstance];
+  audioSession.isAudioEnabled=NO;
   self.pc.delegate=nil; [self.pc close];
-  self.pc=nil; self.audio=nil; self.video=nil; self.remoteVideo=nil; self.capturer=nil;
+  self.pc=nil; self.audio=nil; self.remoteAudio=nil; self.video=nil; self.remoteVideo=nil; self.capturer=nil;
   self.callID=nil;
   self.cryptors=nil; self.keys=nil; self.factory=nil; self.receivers=0;
   [self render];
-  NSError *ignored=nil;
-  [[AVAudioSession sharedInstance] setActive:NO
-      withOptions:AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation error:&ignored];
+  if (self.audioSessionActive) {
+    [audioSession lockForConfiguration];
+    NSError *ignored=nil;
+    [audioSession setActive:NO error:&ignored];
+    [audioSession unlockForConfiguration];
+    self.audioSessionActive=NO;
+  }
+  audioSession.useManualAudio=NO;
+  if (self.previousAudioConfiguration) {
+    [LKRTCAudioSessionConfiguration setWebRTCConfiguration:self.previousAudioConfiguration];
+    self.previousAudioConfiguration=nil;
+  }
 }
 - (void)fail {
   NSString *callID=self.callID?:@"";
@@ -121,6 +145,19 @@ static QyveilLiveCall *QOwner(void) {
   cryptor.enabled=YES; cryptor.keyIndex=0; cryptor.delegate=self;
   [self.cryptors addObject:cryptor];
 }
+- (BOOL)ensureAudioPlayout {
+  // Session activation / inbound RTP levels do not imply ADM playout.
+  // The explicit factory initializer exposes this same platform-default ADM.
+  // Never start output before the protected call has been activated.
+  if (!self.activated || !self.installed || (self.systemManaged && !self.systemAudioActive)) return NO;
+  LKRTCAudioDeviceModule *device=self.factory.audioDeviceModule;
+  if (!device) return NO;
+  // These SDK methods serialize on its worker thread. Do not hold the audio
+  // session configuration lock here: ADM initialization also takes that lock.
+  if (!device.isPlayoutInitialized && [device initPlayout]!=0) return NO;
+  if (!device.playing && [device startPlayout]!=0) return NO;
+  return device.playing;
+}
 - (void)prepare:(NSDictionary *)value done:(void (^)(NSDictionary *,NSString *))done {
   if (self.pc) { done(nil,@"call-already-running"); return; }
   NSString *mode=value[@"mode"];
@@ -131,8 +168,24 @@ static QyveilLiveCall *QOwner(void) {
     done(nil,@"invalid-call-configuration"); return;
   }
   self.caller=[value[@"caller"] boolValue]; self.videoMode=[mode isEqual:@"video"];
+  self.systemManaged=[value[@"systemManaged"] boolValue];
+  self.systemAudioActive=self.systemManaged && [value[@"systemAudioActive"] boolValue];
   self.callID=callID;
   self.muted=NO; self.cameraOn=self.videoMode;
+  self.cameraPosition=AVCaptureDevicePositionFront;
+  self.cameraBusy=NO; self.cameraCapturing=NO;
+  // The ADM reapplies this configuration when its audio unit starts. A port
+  // override alone, issued before that startup, is not a persistent route policy.
+  self.previousAudioConfiguration=[LKRTCAudioSessionConfiguration webRTCConfiguration];
+  LKRTCAudioSessionConfiguration *audioConfiguration=[LKRTCAudioSessionConfiguration new];
+  audioConfiguration.category=AVAudioSessionCategoryPlayAndRecord;
+  audioConfiguration.mode=self.videoMode?AVAudioSessionModeVideoChat:AVAudioSessionModeVoiceChat;
+  audioConfiguration.categoryOptions=AVAudioSessionCategoryOptionAllowBluetooth |
+      (self.videoMode?AVAudioSessionCategoryOptionDefaultToSpeaker:0);
+  [LKRTCAudioSessionConfiguration setWebRTCConfiguration:audioConfiguration];
+  LKRTCAudioSession *callAudioSession=[LKRTCAudioSession sharedInstance];
+  callAudioSession.useManualAudio=YES;
+  callAudioSession.isAudioEnabled=NO;
   NSUInteger generation=++self.generation;
   void (^create)(BOOL)=^(BOOL allowed) {
     dispatch_async(dispatch_get_main_queue(), ^{
@@ -156,8 +209,11 @@ static QyveilLiveCall *QOwner(void) {
       configuration.sdpSemantics=LKRTCSdpSemanticsUnifiedPlan;
       configuration.iceServers=servers;
       self.factory=[[LKRTCPeerConnectionFactory alloc]
-          initWithEncoderFactory:[LKRTCDefaultVideoEncoderFactory new]
-          decoderFactory:[LKRTCDefaultVideoDecoderFactory new]];
+          initWithAudioDeviceModuleType:LKRTCAudioDeviceModuleTypePlatformDefault
+          bypassVoiceProcessing:NO
+          encoderFactory:[LKRTCDefaultVideoEncoderFactory new]
+          decoderFactory:[LKRTCDefaultVideoDecoderFactory new]
+          audioProcessingModule:nil];
       self.keys=[[LKRTCFrameCryptorKeyProvider alloc]
           initWithRatchetSalt:[@"qyveil-call-frame-v1" dataUsingEncoding:NSUTF8StringEncoding]
           ratchetWindowSize:0 sharedKeyMode:NO uncryptedMagicBytes:nil
@@ -193,18 +249,29 @@ static QyveilLiveCall *QOwner(void) {
     [AVCaptureDevice requestAccessForMediaType:AVMediaTypeVideo completionHandler:create];
   }];
 }
-- (void)startCamera {
-  if (!self.capturer || !self.activated) return;
+- (void)reconcileCamera {
+  if (!self.capturer || self.cameraBusy) return;
+  NSUInteger generation=self.generation;
+  LKRTCCameraVideoCapturer *capturer=self.capturer;
+  if (self.cameraCapturing &&
+      (!self.activated || !self.cameraOn || self.capturingPosition!=self.cameraPosition)) {
+    self.cameraBusy=YES;
+    [capturer stopCaptureWithCompletionHandler:^{
+      dispatch_async(dispatch_get_main_queue(), ^{
+        if (generation!=self.generation || capturer!=self.capturer) return;
+        self.cameraCapturing=NO;
+        self.cameraBusy=NO;
+        [self reconcileCamera];
+      });
+    }];
+    return;
+  }
+  if (!self.activated || !self.cameraOn || self.cameraCapturing) return;
   NSArray<AVCaptureDevice *> *devices=[LKRTCCameraVideoCapturer captureDevices];
-  AVCaptureDevicePosition position=self.capturer.captureSession.inputs.count ?
-      ((AVCaptureDeviceInput *)self.capturer.captureSession.inputs.firstObject).device.position :
-      AVCaptureDevicePositionUnspecified;
   AVCaptureDevice *chosen=nil;
   for (AVCaptureDevice *device in devices) {
-    if ((position==AVCaptureDevicePositionFront && device.position==AVCaptureDevicePositionBack) ||
-        (position!=AVCaptureDevicePositionFront && device.position==AVCaptureDevicePositionFront)) chosen=device;
+    if (device.position==self.cameraPosition) { chosen=device; break; }
   }
-  if (!chosen) chosen=devices.firstObject;
   if (!chosen) { [self fail]; return; }
   AVCaptureDeviceFormat *best=nil;
   for (AVCaptureDeviceFormat *format in [LKRTCCameraVideoCapturer supportedFormatsForDevice:chosen]) {
@@ -212,14 +279,20 @@ static QyveilLiveCall *QOwner(void) {
     if (dimensions.width<=1280 && dimensions.width>=640 &&
         (!best || dimensions.width>CMVideoFormatDescriptionGetDimensions(best.formatDescription).width)) best=format;
   }
-  if (!chosen || !best) { [self fail]; return; }
+  if (!best) { [self fail]; return; }
   double maxFPS=0;
   for (AVFrameRateRange *range in best.videoSupportedFrameRateRanges) maxFPS=MAX(maxFPS,range.maxFrameRate);
-  NSUInteger generation=self.generation;
-  [self.capturer startCaptureWithDevice:chosen format:best fps:(NSInteger)MIN(24,maxFPS)
+  self.cameraBusy=YES;
+  AVCaptureDevicePosition startingPosition=self.cameraPosition;
+  [capturer startCaptureWithDevice:chosen format:best fps:(NSInteger)MIN(24,maxFPS)
       completionHandler:^(NSError *error) {
-        if (error) dispatch_async(dispatch_get_main_queue(), ^{
-          if (generation==self.generation) [self fail];
+        dispatch_async(dispatch_get_main_queue(), ^{
+          if (generation!=self.generation || capturer!=self.capturer) return;
+          self.cameraBusy=NO;
+          if (error) { [self fail]; return; }
+          self.cameraCapturing=YES;
+          self.capturingPosition=startingPosition;
+          [self reconcileCamera];
         });
       }];
 }
@@ -302,36 +375,116 @@ static QyveilLiveCall *QOwner(void) {
     self.installed=YES; done(@{@"installed":@YES},nil); return;
   }
   if ([action isEqual:@"activate"]) {
+    if (self.activated) { done(@{@"active":@YES,@"connected":@(self.connected)},nil); return; }
     if (!self.installed || self.receivers!=(self.videoMode?2:1) ||
         self.cryptors.count!=(self.videoMode?4:2)) {
       done(nil,@"incomplete-frame-protection"); return;
     }
-    NSError *error=nil; AVAudioSession *session=[AVAudioSession sharedInstance];
-    [session setCategory:AVAudioSessionCategoryPlayAndRecord mode:AVAudioSessionModeVoiceChat
-        options:AVAudioSessionCategoryOptionAllowBluetooth error:&error];
-    if (!error) [session setActive:YES error:&error];
-    if (!error) [session overrideOutputAudioPort:self.videoMode?AVAudioSessionPortOverrideSpeaker:AVAudioSessionPortOverrideNone error:&error];
-    if (error) { done(nil,@"audio-session-failed"); return; }
+    NSError *error=nil; LKRTCAudioSession *session=[LKRTCAudioSession sharedInstance];
+    [session lockForConfiguration];
+    BOOL configured=[session setConfiguration:[LKRTCAudioSessionConfiguration webRTCConfiguration] error:&error];
+    if (configured && !self.systemManaged) {
+      self.audioSessionActive=[session setActive:YES error:&error];
+      configured=self.audioSessionActive;
+    }
+    if (configured && (!self.systemManaged || self.systemAudioActive)) configured=[session overrideOutputAudioPort:self.videoMode?
+        AVAudioSessionPortOverrideSpeaker:AVAudioSessionPortOverrideNone error:&error];
+    [session unlockForConfiguration];
+    if (!configured) {
+      NSLog(@"Qyveil call audio setup failed: %@ (%ld)",error.domain,(long)error.code);
+      [self fail]; done(nil,@"audio-session-failed"); return;
+    }
     self.activated=YES; self.audio.isEnabled=!self.muted;
+    self.remoteAudio.source.volume=1.0;
+    self.remoteAudio.isEnabled=YES;
+    session.isAudioEnabled=!self.systemManaged || self.systemAudioActive;
+    if ((!self.systemManaged || self.systemAudioActive) && ![self ensureAudioPlayout]) {
+      NSLog(@"Qyveil call audio playout failed to start");
+      [self fail]; done(nil,@"audio-playout-failed"); return;
+    }
     self.video.isEnabled=self.cameraOn;
-    if (self.videoMode && self.cameraOn) [self startCamera];
+    if (self.videoMode && self.cameraOn) [self reconcileCamera];
     if (self.connected) QEmit(@{@"type":@"connected",@"callId":self.callID});
     done(@{@"active":@YES,@"connected":@(self.connected)},nil); return;
+  }
+  if ([action isEqual:@"audio-diagnostics"]) {
+    LKRTCPeerConnection *pc=self.pc;
+    NSUInteger generation=self.generation;
+    [pc statisticsWithCompletionHandler:^(LKRTCStatisticsReport *report) {
+      dispatch_async(dispatch_get_main_queue(), ^{
+        if (pc!=self.pc || generation!=self.generation) { done(nil,@"retired-call"); return; }
+        uint64_t sent=0, received=0, samples=0;
+        double micLevel=0, remoteLevel=0;
+        BOOL micLevelAvailable=NO, remoteLevelAvailable=NO;
+        for (LKRTCStatistics *stat in report.statistics.allValues) {
+          NSDictionary *v=stat.values;
+          if (![v[@"kind"] isEqual:@"audio"] && ![v[@"mediaType"] isEqual:@"audio"]) continue;
+          if ([stat.type isEqual:@"outbound-rtp"]) sent+=[v[@"packetsSent"] unsignedLongLongValue];
+          if ([stat.type isEqual:@"inbound-rtp"]) {
+            received+=[v[@"packetsReceived"] unsignedLongLongValue];
+            samples+=[v[@"totalSamplesReceived"] unsignedLongLongValue];
+            if ([v[@"audioLevel"] isKindOfClass:NSNumber.class]) {
+              remoteLevelAvailable=YES;
+              remoteLevel=MAX(remoteLevel,[v[@"audioLevel"] doubleValue]);
+            }
+          }
+          if ([stat.type isEqual:@"media-source"] && [v[@"audioLevel"] isKindOfClass:NSNumber.class]) {
+            micLevelAvailable=YES;
+            micLevel=MAX(micLevel,[v[@"audioLevel"] doubleValue]);
+          }
+        }
+        AVAudioSession *audio=[AVAudioSession sharedInstance];
+        NSString *port=audio.currentRoute.outputs.firstObject.portType;
+        NSString *route=[port isEqual:AVAudioSessionPortBuiltInSpeaker]?@"speaker":
+            [port isEqual:AVAudioSessionPortBuiltInReceiver]?@"receiver":port.length?@"external":@"none";
+        // Only bounded counters and local device state cross the bridge.
+        // No raw stats, addresses, SDP, keys, device names or audio are exposed.
+        done(@{@"sent":@(sent),@"received":@(received),@"samples":@(samples),
+            @"micLevel":@(micLevel),@"remoteLevel":@(remoteLevel),
+            @"micLevelAvailable":@(micLevelAvailable),@"remoteLevelAvailable":@(remoteLevelAvailable),
+            @"inputAvailable":@(audio.inputAvailable),@"volume":@(audio.outputVolume),
+            @"audioEnabled":@([LKRTCAudioSession sharedInstance].isAudioEnabled),
+            @"playoutAvailable":@(self.factory.audioDeviceModule!=nil),
+            @"playing":@(self.factory.audioDeviceModule.playing),
+            @"recording":@(self.factory.audioDeviceModule.recording),
+            @"route":route},nil);
+      });
+    }];
+    return;
   }
   if ([action isEqual:@"speaker"]) {
     if (!self.activated || ![value[@"enabled"] isKindOfClass:NSNumber.class]) {
       done(nil,@"audio-output-unavailable"); return;
     }
-    NSError *error=nil;
-    [[AVAudioSession sharedInstance] overrideOutputAudioPort:[value[@"enabled"] boolValue]?AVAudioSessionPortOverrideSpeaker:AVAudioSessionPortOverrideNone error:&error];
-    if (error) { done(nil,@"audio-output-failed"); return; }
+    NSError *error=nil; LKRTCAudioSession *session=[LKRTCAudioSession sharedInstance];
+    [session lockForConfiguration];
+    BOOL speaker=[value[@"enabled"] boolValue];
+    LKRTCAudioSessionConfiguration *configuration=[LKRTCAudioSessionConfiguration webRTCConfiguration];
+    configuration.categoryOptions=AVAudioSessionCategoryOptionAllowBluetooth |
+        (speaker?AVAudioSessionCategoryOptionDefaultToSpeaker:0);
+    [LKRTCAudioSessionConfiguration setWebRTCConfiguration:configuration];
+    BOOL routed=[session setConfiguration:configuration error:&error];
+    if (routed) routed=[session overrideOutputAudioPort:speaker?
+        AVAudioSessionPortOverrideSpeaker:AVAudioSessionPortOverrideNone error:&error];
+    [session unlockForConfiguration];
+    if (!routed) {
+      NSLog(@"Qyveil call audio route failed: %@ (%ld)",error.domain,(long)error.code);
+      done(nil,@"audio-output-failed"); return;
+    }
+    if (![self ensureAudioPlayout]) {
+      [self fail]; done(nil,@"audio-playout-failed"); return;
+    }
   } else if ([action isEqual:@"mute"]) {
     self.muted=[value[@"muted"] boolValue]; self.audio.isEnabled=self.activated&&!self.muted;
   } else if ([action isEqual:@"camera"]) {
     self.cameraOn=[value[@"enabled"] boolValue]; self.video.isEnabled=self.activated&&self.cameraOn;
-    if (!self.cameraOn) [self.capturer stopCapture]; else [self startCamera];
+    [self reconcileCamera];
   } else if ([action isEqual:@"switch"]) {
-    if (self.cameraOn) [self startCamera];
+    if (self.cameraOn && self.videoMode) {
+      self.cameraPosition=self.cameraPosition==AVCaptureDevicePositionFront?
+          AVCaptureDevicePositionBack:AVCaptureDevicePositionFront;
+      [self reconcileCamera];
+    }
   } else { done(nil,@"invalid-call-command"); return; }
   done(@{},nil);
 }
@@ -346,6 +499,11 @@ static QyveilLiveCall *QOwner(void) {
     if (!cryptor) { [self fail]; return; }
     cryptor.keyIndex=0; cryptor.enabled=YES; cryptor.delegate=self;
     [self.cryptors addObject:cryptor]; self.receivers++;
+    if ([kind isEqual:@"audio"]) {
+      self.remoteAudio=(LKRTCAudioTrack *)receiver.track;
+      self.remoteAudio.isEnabled=self.activated;
+      self.remoteAudio.source.volume=1.0;
+    }
     if ([kind isEqual:@"video"]) { self.remoteVideo=(LKRTCVideoTrack *)receiver.track; [self render]; }
   });
 }
@@ -380,6 +538,30 @@ static QyveilLiveCall *QOwner(void) {
 @end
 #endif
 
+void QyveilLiveCallSystemAudio(NSString *callID, BOOL active) {
+#if QYVEIL_CALL_SDK_CANDIDATE && QYVEIL_EXPERIMENTAL_LIVE_CALLS
+  dispatch_async(dispatch_get_main_queue(), ^{
+    LKRTCAudioSession *session=[LKRTCAudioSession sharedInstance];
+    // Notify the same platform ADM used by the existing protected media bridge.
+    // CallKit, not this bridge, owns AVAudioSession activation for these calls.
+    if (active) [session audioSessionDidActivate:AVAudioSession.sharedInstance];
+    else [session audioSessionDidDeactivate:AVAudioSession.sharedInstance];
+    QyveilLiveCall *owner=QOwner();
+    if (!owner.systemManaged || ![owner.callID isEqual:callID]) return;
+    owner.systemAudioActive=active;
+    session.isAudioEnabled=active && owner.activated && owner.installed;
+    if (active && owner.activated && owner.installed) {
+      [session lockForConfiguration];
+      NSError *error=nil;
+      BOOL routed=[session overrideOutputAudioPort:owner.videoMode?
+          AVAudioSessionPortOverrideSpeaker:AVAudioSessionPortOverrideNone error:&error];
+      [session unlockForConfiguration];
+      if (!routed || ![owner ensureAudioPlayout]) [owner fail];
+    }
+  });
+#endif
+}
+
 void QyveilLiveCallSetHandler(void (^handler)(NSDictionary *)) {
 #if QYVEIL_CALL_SDK_CANDIDATE && QYVEIL_EXPERIMENTAL_LIVE_CALLS
   QyveilCallEvent=[handler copy];
@@ -398,6 +580,11 @@ void QyveilLiveCallCommand(NSDictionary *command, void (^completion)(NSDictionar
 UIView *QyveilLiveCallVideoView(BOOL remote) {
 #if QYVEIL_CALL_SDK_CANDIDATE && QYVEIL_EXPERIMENTAL_LIVE_CALLS
   QyveilCallVideo *view=[[QyveilCallVideo alloc] initWithFrame:CGRectZero];
+  // Fill the small self-preview without stretching; retain the full remote frame.
+  if (!remote) {
+    view.renderer.videoContentMode=UIViewContentModeScaleAspectFill;
+    view.clipsToBounds=YES;
+  }
   view.remote=remote; [QOwner() render]; return view;
 #else
   return [UIView new];

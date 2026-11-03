@@ -3,17 +3,23 @@ import Foundation
 import UIKit
 import UserNotifications
 
-private struct BackgroundTransportSettings: Codable {
+struct BackgroundTransportSettings: Codable {
     var enabled = false
     var token: String?
     var origins: [String] = []
     var syncedToken: String?
     var registrationFailed = false
+    var voipToken: String?
+    var callAudio: Bool?
+    var callVideo: Bool?
+    var syncedCalls: String?
+    var callSignature: String { "\(voipToken ?? ""):\(callAudio == true):\(callVideo == true)" }
     static func load() throws -> Self {
         guard let data = try TransportCredentialOwner.shared.loadBackground() else { return Self() }
         let result = try JSONDecoder().decode(Self.self, from: data)
         guard result.origins.count <= 8,
-              result.token == nil || TransportWire.matches(result.token!, "^[a-f0-9]{64,200}$") else { throw TransportFailure.invalid }
+              result.token == nil || TransportWire.matches(result.token!, "^[a-f0-9]{64,200}$"),
+              result.voipToken == nil || TransportWire.matches(result.voipToken!, "^[a-f0-9]{64,200}$") else { throw TransportFailure.invalid }
         return result
     }
     func save() throws { try TransportCredentialOwner.shared.saveBackground(JSONEncoder().encode(self)) }
@@ -44,6 +50,7 @@ final class NativeBackgroundTransport {
         finish()
     }
     func eraseIdentity() async throws {
+        try NativeScheduledSender.shared.erase()
         invalidate()
         UIApplication.shared.unregisterForRemoteNotifications()
         var settings = try BackgroundTransportSettings.load()
@@ -51,6 +58,7 @@ final class NativeBackgroundTransport {
         // A late APNs callback now sees a durable opt-out, even while revocation
         // is attempted. If this write fails, preserve the identity and fail.
         try settings.save()
+        publishCallConsent(false)
         let origins = settings.origins
         let mine = generation
         var revokers: [NativeTransportNetwork] = []
@@ -128,6 +136,7 @@ final class NativeBackgroundTransport {
         // Opt-out is durable BEFORE any network operation. Origins remain as
         // revocation tombstones until the server confirms disabled subscription.
         try settings.save()
+        publishCallConsent(enabled)
         if enabled { UIApplication.shared.registerForRemoteNotifications() }
         else { UIApplication.shared.unregisterForRemoteNotifications() }
         refreshRegistration()
@@ -202,12 +211,14 @@ final class NativeBackgroundTransport {
             let settings = try BackgroundTransportSettings.load()
             let apnsRegistered = settings.enabled && settings.token != nil && !settings.registrationFailed
             let serverRegistered = settings.enabled && settings.token != nil && settings.syncedToken == settings.token
+            let callsRegistered = serverRegistered && settings.voipToken != nil && settings.syncedCalls == settings.callSignature
             let canRegister = (try? NativeTransportState.load().contacts.values.contains { $0.enabled }) == true
             return ["available": apnsEnvironment() != nil, "enabled": settings.enabled,
                     "registered": settings.enabled && settings.token != nil && settings.syncedToken == settings.token && !settings.registrationFailed,
                     "revocationPending": !settings.enabled && !settings.origins.isEmpty,
                     "state": lastStatus, "notificationPermission": permission, "notificationFeatures": true, "automaticSetup": true,
-                    "apnsRegistered": apnsRegistered, "serverRegistered": serverRegistered, "canRegister": canRegister]
+                    "apnsRegistered": apnsRegistered, "serverRegistered": serverRegistered, "canRegister": canRegister,
+                    "callsRegistered": callsRegistered]
         } catch {
             return ["available": false, "enabled": false, "registered": false,
                     "revocationPending": true, "state": "storage-unavailable",
@@ -227,11 +238,30 @@ final class NativeBackgroundTransport {
         // This also retries durable opt-out tombstones, but never creates a key.
         do {
             guard UIApplication.shared.applicationState == .active else { return }
-            if try BackgroundTransportSettings.load().enabled {
+            let enabled = try BackgroundTransportSettings.load().enabled
+            publishCallConsent(enabled)
+            if enabled {
                 UIApplication.shared.registerForRemoteNotifications()
             }
             refreshRegistration()
         } catch { lastStatus = "storage-unavailable" }
+    }
+    func publishCallConsent(_ enabled: Bool) {
+        NotificationCenter.default.post(name: Notification.Name("QyveilTransportCallConsent"),
+            object: nil, userInfo: ["enabled": enabled])
+    }
+    func voipRegistration(_ value: [AnyHashable: Any]) {
+        do {
+            var settings = try BackgroundTransportSettings.load()
+            let token = value["token"] as? String
+            guard token == nil || TransportWire.matches(token!, "^[a-f0-9]{64,200}$"),
+                  let audio = value["audio"] as? Bool, let video = value["video"] as? Bool else { return }
+            let wanted = settings.enabled ? token : nil
+            guard settings.voipToken != wanted || settings.callAudio != audio || settings.callVideo != video else { return }
+            settings.voipToken = wanted; settings.callAudio = audio; settings.callVideo = video
+            try settings.save()
+            refreshRegistration()
+        } catch { lastStatus = "call-registration-error" }
     }
     func refreshRegistration() {
         registrationDirty = true
@@ -275,6 +305,11 @@ final class NativeBackgroundTransport {
                 let registered = try await api.request("/devices/register", ["publicKey": api.publicKey])
                 guard registered["registered"] as? Bool == true else { throw TransportFailure.invalid }
                 body = ["platform": "apns", "environment": environment, "token": token]
+                if let voip = settings.voipToken {
+                    body["voipToken"] = voip
+                    body["callAudio"] = settings.callAudio == true
+                    body["callVideo"] = settings.callVideo == true
+                }
             }
             let response = try await api.request("/devices/push-subscription", body, method: "PUT")
             guard response["enabled"] as? Bool == wanted.contains(origin) else { throw TransportFailure.invalid }
@@ -283,9 +318,11 @@ final class NativeBackgroundTransport {
         }
         // Reload to avoid overwriting a token rotated while URLSession awaited.
         var current = try BackgroundTransportSettings.load()
-        guard mine == generation, current.enabled == settings.enabled, current.token == settings.token else { throw TransportFailure.stopped }
+        guard mine == generation, current.enabled == settings.enabled, current.token == settings.token,
+              current.callSignature == settings.callSignature else { throw TransportFailure.stopped }
         current.origins = Array(wanted).sorted()
         current.syncedToken = wanted.isEmpty ? nil : current.token
+        current.syncedCalls = wanted.isEmpty ? nil : current.callSignature
         // Only a successful native APNs callback clears registrationFailed.
         // An HTTP subscription response cannot prove OS/APNs registration.
         try current.save()
@@ -390,6 +427,7 @@ final class NativeBackgroundTransport {
 private final class QyveilNotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
     weak var previous: UNUserNotificationCenterDelegate?
     private func isQyveil(_ notification: UNNotification) -> Bool {
+        if notification.request.identifier.hasPrefix("qyveil-scheduled-") { return true }
         if notification.request.identifier == "qyveil-local-notification-test" { return true }
         let aps = notification.request.content.userInfo["aps"] as? [String: Any]
         let alert = aps?["alert"] as? [String: Any]
@@ -422,10 +460,13 @@ public final class QyveilTransportAppDelegate: ExpoAppDelegateSubscriber {
         let center = UNUserNotificationCenter.current()
         notificationDelegate.previous = center.delegate
         center.delegate = notificationDelegate
+        MainActor.assumeIsolated { NativeScheduledSender.shared.register() }
+        Task { @MainActor in NativeCallRings.shared.start() }
         Task { @MainActor in NativeBackgroundTransport.shared.resume() }
         return true
     }
     public func applicationDidBecomeActive(_ application: UIApplication) {
+        Task { @MainActor in NativeScheduledSender.shared.foreground() }
         Task { @MainActor in NativeBackgroundTransport.shared.foreground() }
     }
     public func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
@@ -444,6 +485,60 @@ public final class QyveilBackgroundTransportModule: Module {
     public func definition() -> ModuleDefinition {
         Name("QyveilBackgroundTransport")
         Function("backgroundTransportVersion") { 2 }
+        Function("scheduledReminderVersion") { 1 }
+        Function("scheduledSenderVersion") { 1 }
+        AsyncFunction("scheduledAuthorize") { (enabled: Bool) in
+            try MainActor.assumeIsolated { try NativeScheduledSender.shared.authorize(enabled) }
+        }.runOnQueue(.main)
+        AsyncFunction("scheduledStage") { (connection: String, message: String, packet: String, at: Double, token: String) in
+            try MainActor.assumeIsolated { try NativeScheduledSender.shared.stage(connection, message, packet, at, token) }
+        }.runOnQueue(.main)
+        AsyncFunction("scheduledStatus") { () -> [[String: Any]] in
+            try MainActor.assumeIsolated { try NativeScheduledSender.shared.status() }
+        }.runOnQueue(.main)
+        AsyncFunction("scheduledCancel") { (connection: String, message: String) in
+            try MainActor.assumeIsolated { try NativeScheduledSender.shared.cancel(connection, message) }
+        }.runOnQueue(.main)
+        AsyncFunction("scheduledForget") { (connection: String, message: String) in
+            try MainActor.assumeIsolated { try NativeScheduledSender.shared.forget(connection, message) }
+        }.runOnQueue(.main)
+        AsyncFunction("backgroundScheduleReminder") { (message: String, at: Double, english: Bool) async throws in
+            guard message.count == 32, message.allSatisfy({ "0123456789abcdef".contains($0) }),
+                  at.isFinite, at > 0, at <= 4_102_444_800_000 else {
+                throw NSError(domain: "QyveilSchedule", code: 1)
+            }
+            let center = UNUserNotificationCenter.current()
+            let settings = await center.notificationSettings()
+            let authorized = settings.authorizationStatus == .authorized
+                || settings.authorizationStatus == .provisional || settings.authorizationStatus == .ephemeral
+            guard authorized,
+                  settings.alertSetting == .enabled else {
+                throw NSError(domain: "QyveilSchedule", code: 2,
+                              userInfo: [NSLocalizedDescriptionKey: "SCHEDULE_NOTIFICATIONS_NOT_ALLOWED"])
+            }
+            let identifier = "qyveil-scheduled-" + message
+            let pending = await center.pendingNotificationRequests()
+            guard pending.contains(where: { $0.identifier == identifier }) || pending.count < 60 else {
+                throw NSError(domain: "QyveilSchedule", code: 3,
+                              userInfo: [NSLocalizedDescriptionKey: "SCHEDULE_REMINDER_LIMIT"])
+            }
+            let content = UNMutableNotificationContent()
+            content.title = "Qyveil"
+            content.body = english ? "A scheduled message is ready to send." : "Eine geplante Nachricht ist zum Senden bereit."
+            content.sound = .default
+            // No sender/contact, plaintext, keys or routing metadata in userInfo.
+            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, at / 1000 - Date().timeIntervalSince1970), repeats: false)
+            try await center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: trigger))
+        }
+        AsyncFunction("backgroundRemoveReminder") { (message: String) in
+            guard message.count == 32, message.allSatisfy({ "0123456789abcdef".contains($0) }) else {
+                throw NSError(domain: "QyveilSchedule", code: 1)
+            }
+            let center = UNUserNotificationCenter.current()
+            let ids = ["qyveil-scheduled-" + message]
+            center.removePendingNotificationRequests(withIdentifiers: ids)
+            center.removeDeliveredNotifications(withIdentifiers: ids)
+        }
         AsyncFunction("backgroundStatus") { () async -> [String: Any] in
             await NativeBackgroundTransport.shared.status()
         }

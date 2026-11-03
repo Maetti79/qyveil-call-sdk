@@ -1,7 +1,10 @@
 import { Platform } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
 import { watchRead } from './reading';
+import { capturePreferences } from './capture-preferences';
+import { requireMessageCaptureProtection } from './capture-policy';
 import { browserLabAvailable, browserRequest, eraseBrowserLab } from './browser-ratchet';
+import { renewalActivity } from './renewal-activity';
 import { inboxAvailable, enqueueCiphertext, removeCiphertext, clearCiphertext } from './transport/inbox';
 import { inboxImporter } from './transport/import-inbox';
 import { isImagePacket, parseImagePacket } from './image-attachments/packet';
@@ -58,6 +61,7 @@ export async function labInspect(id: string, receipt: string): Promise<MessagePr
 }
 export async function labReadAutomatic(id: string, receipt: string, english: boolean, production: boolean) {
   if (!automaticReadingAvailable) throw new Error('New iPhone build required for automatic reading');
+  await requireProtectedCapture(id, receipt, production);
   if (browserLabAvailable) return browserRequest({ operation: 'Read', id, receipt, automatic: true }, production);
   if (!production) throw new Error('Automatic reading unavailable in legacy lab');
   return nativeLab!.ratchetReadAutomatic!(id, receipt, english);
@@ -70,7 +74,13 @@ export interface LabPeer {
   code: string | null; can_send: boolean; pending: string[]; outbox: string[]; archives: string[];
   recovery_pending?: boolean; recovery_ack?: string | null; recovery_packet?: string | null;
   message_time_support?: 1; message_times?: Record<string, number>;
+  /** Permanent local-only Personal Notes room (production core only). */
+  personal_notes?: boolean;
 }
+export const PERSONAL_NOTES_ID = '00000000000000000000000000000000';
+export const PERSONAL_NOTES_LIMIT = 100;
+export const isPersonalNotes = (p?: Pick<LabPeer, 'id' | 'personal_notes'> | null) => !!p && (p.personal_notes === true || p.id === PERSONAL_NOTES_ID);
+const NOTES_FORBIDDEN = new Set(['Retire', 'Rename', 'TransportExport', 'CallExport', 'Resend', 'Import', 'UpdateKeys', 'Offer', 'Answer', 'Confirm']);
 const importCiphertext = inboxImporter({ enqueue: enqueueCiphertext, remove: removeCiphertext });
 async function engineRequest<T>(request: Record<string, unknown>, production: boolean): Promise<T> {
   let result: T;
@@ -87,7 +97,33 @@ async function engineRequest<T>(request: Record<string, unknown>, production: bo
   if (pruned) await removeMessageImages(pruned.id, pruned.messages).catch(() => {});
   return result;
 }
+/** Prepare an opaque packet for the scheduled native outbox only. The normal
+ * Resend path stays blocked until dispatch; this never reads message plaintext. */
+export async function scheduledTransportPacket(id: string, message: string): Promise<{ packet: string }> {
+  const { loadTransportState } = await import('./transport/credentials');
+  const { scheduledMessage } = await import('./transport/scheduled-delivery');
+  const state = JSON.parse(await loadTransportState());
+  const row = scheduledMessage(state, id, message);
+  if (!row || row.phase !== 'waiting' || !state.contacts[id]?.enabled
+      || row.guard !== state.contacts[id].guard) throw Error('SCHEDULE_NOT_WAITING');
+  return engineRequest<{ packet: string }>({ operation: 'Resend', id, message }, true);
+}
 export async function labRequest<T>(request: Record<string, unknown>, production = false): Promise<T> {
+  const notes = request.id === PERSONAL_NOTES_ID;
+  if (notes && (!production || NOTES_FORBIDDEN.has(String(request.operation)))) throw new Error('PERSONAL_NOTES_OPERATION_REJECTED');
+  if (notes) {
+    // Local-only room: never touch transport, inbox or ciphertext queues.
+    const result = await engineRequest<T>(request, production);
+    if (request.operation === 'DeleteMessage' && typeof request.message === 'string') await removeImages(PERSONAL_NOTES_ID, request.message);
+    return result;
+  }
+  if (production && typeof request.id === 'string' && typeof request.message === 'string') {
+    if (request.operation === 'Resend') {
+      await (await import('./transport/service')).transportService.assertResendAllowed(request.id, request.message);
+    } else if (request.operation === 'DeleteMessage') {
+      await (await import('./transport/service')).transportService.beforeDelete(request.id, request.message);
+    }
+  }
   if (production && request.operation === 'Retire' && typeof request.id === 'string') {
     await (await import('./transport/service')).retireTransport(request.id);
   }
@@ -101,6 +137,10 @@ export async function labRequest<T>(request: Record<string, unknown>, production
     request = { ...request, packet: await receiveImagePacket(request.packet) };
   }
   const result = await engineRequest<T>(request, production);
+  if (production && request.operation === 'Retire' && typeof request.id === 'string') {
+    renewalActivity.forgetAfterErase(request.id);
+    await (await import('./contact-avatars')).removeContactAvatar(request.id);
+  }
   if (request.operation === 'List') {
     const list = result as unknown as { connections?: LabPeer[] };
     if (list.connections) for (const peer of list.connections) {
@@ -118,6 +158,7 @@ export async function labRequest<T>(request: Record<string, unknown>, production
   return result;
 }
 export async function labRead(id: string, receipt: string, english: boolean, production = false, password?: string) {
+  await requireProtectedCapture(id, receipt, production);
   if (browserLabAvailable) return browserRequest({ operation: 'Read', id, receipt, ...(password !== undefined ? { password } : {}) }, production);
   if (!(production ? ratchetAvailable : labAvailable)) throw new Error('Native module unavailable');
   if (!production) {
@@ -129,14 +170,23 @@ export async function labRead(id: string, receipt: string, english: boolean, pro
   if (password !== undefined) throw new Error('Neuer iPhone-Build erforderlich / New iPhone build required');
   return nativeLab!.ratchetRead(id, receipt, english);
 }
+async function requireProtectedCapture(id: string, receipt: string, production: boolean) {
+  if (!production) return;
+  await requireMessageCaptureProtection(capturePreferences.protectedReadsAllowed(), () => labInspect(id, receipt));
+}
 export async function eraseRatchetLab(production = false) {
   if (production) await (await import('./transport/service')).retireTransport();
   // Reset must never resurrect pre-reset packets after fresh pairing.
   if (production) await clearCiphertext();
   await removeImages();
-  if (browserLabAvailable) return eraseBrowserLab(production);
+  await (await import('./contact-avatars')).clearContactAvatars();
+  if (browserLabAvailable) {
+    const result = await eraseBrowserLab(production);
+    if (production) renewalActivity.forgetAfterErase();
+    return result;
+  }
   if (production ? ratchetAvailable : labAvailable) {
-    if (production) await nativeLab!.ratchetErase();
+    if (production) { await nativeLab!.ratchetErase(); renewalActivity.forgetAfterErase(); }
     else await nativeLab!.labErase();
   }
 }

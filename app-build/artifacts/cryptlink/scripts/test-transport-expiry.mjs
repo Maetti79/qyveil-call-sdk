@@ -223,14 +223,19 @@ async function serviceExpiry() {
       export const transportCredentials = { current: async () => Object.values(h.state.contacts)[0].local };
       export const loadTransportState = async () => JSON.stringify(h.state);
       export const saveTransportState = async () => { throw Error("Unexpected state mutation"); };`,
-    './client': `${base} export const TransportClient = h.Client;`,
+    './client': `${base} export const TransportClient = h.Client; export class TransportClientError extends Error {}`,
     '../ratchet-lab': `${base} export const labRequest = r => h.engine(r);`,
     './peer-session': `${base} export const peerSession = o => h.peer(o);`,
+    './online-renewal': 'export const onlineRenewal=async()=>undefined; export const renewalNeedsConnection=async()=>false;',
+    './background': 'export const setScheduledReminder=async()=>{};export const removeScheduledReminder=async()=>{};',
     './rtc': `${base} export const createPeer = () => h.createPeer();`,
     './inbox': `export const receiveTransportCiphertext = () => { throw Error("Unexpected receive"); };
       export const grantTransportInbox = () => {}; export const clearCiphertext = () => { throw Error("Clear forbidden"); };
       export const revokeTransportInbox = () => { throw Error("Revoke forbidden"); };`,
     './inbox-events': 'export const notifyCiphertextQueued = () => {};',
+    // This fixture exercises text ciphertext and real durable inbox receipts,
+    // not native attachment storage (covered by the attachment suites).
+    '../image-attachments/store': 'export const imageTransferPacket = async (_connection, _message, packet) => packet;',
   };
   let release;
   try {

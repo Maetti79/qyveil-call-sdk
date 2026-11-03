@@ -19,15 +19,42 @@ public final class CryptLinkPrivacyModule: Module {
       }
     }
     AsyncFunction("appProtectionState") { () -> Bool in
-      UIScreen.screens.contains(where: { $0.isCaptured }) || GuardClock.now < PrivacySession.screenshotUntil
+      PrivacySession.captureEnabled &&
+        (UIScreen.screens.contains(where: { $0.isCaptured }) || GuardClock.now < PrivacySession.screenshotUntil)
+    }.runOnQueue(.main)
+    Function("capturePreferenceVersion") { 1 }
+    AsyncFunction("getCaptureProtection") { () -> Bool in PrivacySession.captureEnabled }.runOnQueue(.main)
+    AsyncFunction("setCaptureProtection") { (enabled: Bool) -> Bool in
+      // Clear all native plaintext, pending presentation tokens and media first.
+      PrivacySession.cancel()
+      PrivacySession.screenshotUntil = 0
+      UserDefaults.standard.set(!enabled, forKey: "Qyveil.captureProtectionDisabled.v1")
+      NotificationCenter.default.post(name: Notification.Name("QyveilCaptureProtectionChanged"), object: nil)
+      if PrivacySession.safe { PrivacySession.uncoverWindows() } else { PrivacySession.coverWindows() }
+      return PrivacySession.captureEnabled
     }.runOnQueue(.main)
     AsyncFunction("ready") { () -> Bool in PrivacySession.install(); return true }.runOnQueue(.main)
     Function("parallelReadingVersion") { 1 }
     Function("imageReadingVersion") { 1 }
     Function("imageFilenameVersion") { 1 }
     Function("fileReadingVersion") { 1 }
+    Function("fileViewVersion") { 1 }
+    AsyncFunction("openFile") { (id: String, closeLabel: String) -> Bool in
+      PrivacySession.views.allObjects.first(where: { $0.privacyID == id })?.openFile(closeLabel: closeLabel) ?? false
+    }.runOnQueue(.main)
     Function("voiceVersion") { 1 }
+    Function("inlineVoiceVersion") { 1 }
+    Function("mapPreviewVersion") { 1 }
+    AsyncFunction("getMapPreview") { () -> Bool in
+      UserDefaults.standard.bool(forKey: "Qyveil.mapPreviewEnabled.v1")
+    }.runOnQueue(.main)
+    AsyncFunction("setMapPreview") { (enabled: Bool) -> Bool in
+      UserDefaults.standard.set(enabled, forKey: "Qyveil.mapPreviewEnabled.v1")
+      for view in PrivacySession.views.allObjects { view.refreshMapPreview() }
+      return UserDefaults.standard.bool(forKey: "Qyveil.mapPreviewEnabled.v1")
+    }.runOnQueue(.main)
     Function("mediaViewVersion") { 1 }
+    Function("walletChatReadingVersion") { 1 }
     AsyncFunction("armMedia") { (id: String, connection: String, receipt: String) -> Bool in
       PrivacySession.views.allObjects.first(where: { $0.privacyID == id })?.armMedia(connection: connection, receipt: receipt) ?? false
     }.runOnQueue(.main)
@@ -111,9 +138,11 @@ public final class CryptLinkPrivacyModule: Module {
     AsyncFunction("hide") { PrivacySession.cancel() }.runOnQueue(.main)
     OnDestroy { DispatchQueue.main.async { QyveilVoiceRecorder.shared.discard(); PrivacySession.cancel() } }
     View(CryptLinkPrivacyView.self) {
-      Events("onVisibility", "onContentHeight", "onMediaConsumed")
+      Events("onVisibility", "onContentHeight", "onMediaConsumed", "onPayment")
       Prop("privacyID") { (view: CryptLinkPrivacyView, id: String) in view.privacyID = id }
       Prop("headerCopy") { (view: CryptLinkPrivacyView, value: Bool) in view.headerCopy = value }
+      Prop("incoming") { (view: CryptLinkPrivacyView, value: Bool) in view.incoming = value }
+      Prop("english") { (view: CryptLinkPrivacyView, value: Bool) in view.english = value }
       Prop("zoomLabel") { (view: CryptLinkPrivacyView, value: String) in view.zoomLabel = value }
       Prop("zoomCloseLabel") { (view: CryptLinkPrivacyView, value: String) in view.zoomCloseLabel = value }
     }
@@ -122,6 +151,10 @@ public final class CryptLinkPrivacyModule: Module {
 
 // All entry points and notification handlers run on the main thread.
 enum PrivacySession {
+  // Explicit local opt-out only. Missing settings retain the existing protection.
+  static var captureEnabled: Bool {
+    UserDefaults.standard.object(forKey: "Qyveil.captureProtectionDisabled.v1") as? Bool != true
+  }
   static let views = NSHashTable<CryptLinkPrivacyView>.weakObjects()
   static var observers: [NSObjectProtocol] = []
   static weak var owner: CryptLinkPrivacyView?
@@ -133,8 +166,8 @@ enum PrivacySession {
   static var onProtection: ((String) -> Void)?
 
   static var safe: Bool {
-    UIApplication.shared.applicationState == .active && GuardClock.now >= screenshotUntil &&
-      !UIScreen.screens.contains(where: { $0.isCaptured }) &&
+    UIApplication.shared.applicationState == .active &&
+      (!captureEnabled || (GuardClock.now >= screenshotUntil && !UIScreen.screens.contains(where: { $0.isCaptured }))) &&
       !UIApplication.shared.connectedScenes.contains(where: {
         $0.activationState == .foregroundInactive
       })
@@ -152,13 +185,14 @@ enum PrivacySession {
                  UIScreen.capturedDidChangeNotification] {
       observers.append(center.addObserver(forName: name, object: nil, queue: .main) { _ in
         if safe { uncoverWindows() } else { cancel(); coverWindows() }
-        if UIScreen.screens.contains(where: { $0.isCaptured }) { onProtection?("capture") }
+        if captureEnabled && UIScreen.screens.contains(where: { $0.isCaptured }) { onProtection?("capture") }
       })
     }
     observers.append(center.addObserver(forName: UIWindow.didBecomeVisibleNotification, object: nil, queue: .main) { _ in
       if !safe { cancel(); coverWindows() }
     })
     observers.append(center.addObserver(forName: UIApplication.userDidTakeScreenshotNotification, object: nil, queue: .main) { _ in
+      guard captureEnabled else { return }
       // iOS reports screenshots AFTER capture. This revokes viewing and covers
       // subsequent frames; it cannot retroactively replace the screenshot.
       screenshotUntil = GuardClock.now + 1.5
@@ -215,7 +249,7 @@ enum PrivacySession {
   }
   static func showParallel(_ nonce: String, text: String, seconds: Int, body: String, copyLabel: String) -> Bool {
     guard let (id, created) = parallelTokens.removeValue(forKey: nonce),
-          safe, GuardClock.now - created < 10, (0...30).contains(seconds),
+          safe, GuardClock.now - created < 10, (0...300).contains(seconds),
           !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, text.count <= ((text.hasPrefix("QVIMAGE:") || text.hasPrefix("QVFILE:") || text.hasPrefix("QVVOICE:")) ? 1400000 : 1000),
           let view = views.allObjects.first(where: { $0.privacyID == id && $0.window != nil }),
           view.window?.windowScene?.activationState == .foregroundActive else { return false }
@@ -226,7 +260,7 @@ enum PrivacySession {
     guard token == nonce else { return false }
     guard safe, let view = owner, view.window != nil,
           view.window?.windowScene?.activationState == .foregroundActive,
-          GuardClock.now - preparedAt < 10, (1...30).contains(seconds),
+          GuardClock.now - preparedAt < 10, (1...300).contains(seconds),
           !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
           text.count <= ((text.hasPrefix("QVIMAGE:") || text.hasPrefix("QVFILE:") || text.hasPrefix("QVVOICE:")) ? 1400000 : 1000) else { cancel(); return false }
     token = nil // One-shot; cannot replay plaintext after expiry or interruption.

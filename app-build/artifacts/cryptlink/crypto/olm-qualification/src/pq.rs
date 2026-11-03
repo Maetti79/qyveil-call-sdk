@@ -10,6 +10,10 @@ use sha2::{Digest, Sha384};
 #[path = "pq_storage.rs"]
 mod engine;
 use engine::Provider;
+#[path = "pq_renewal.rs"]
+mod renewal;
+#[path = "pq_notes.rs"]
+mod notes;
 
 const DOMAIN: &str = "qyveil-messages-mls3";
 const CS: Ciphersuite = Ciphersuite::MLS_128_MLKEM768X25519_CHACHA20POLY1305_SHA384_MLDSA44;
@@ -65,6 +69,8 @@ struct Outbox { input: String, packet: String }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Peer {
+    #[serde(default)]
+    personal_notes: bool,
     name: String, signer: String, storage: Vec<u8>, own: Bundle, other: Option<Bundle>,
     confirmed: bool, archive_key: [u8; 32], pending: BTreeMap<String, Envelope>,
     outbox: BTreeMap<String, Outbox>, archives: BTreeMap<String, Vec<u8>>,
@@ -81,6 +87,12 @@ struct Peer {
     #[serde(default)] once_receipts: BTreeSet<String>,
     #[serde(default)] media_waiting: BTreeSet<String>,
     #[serde(default)] history_order: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    renewal: Option<renewal::Reservation>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    renewal_finished: Option<renewal::Finished>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    renewal_traffic: Option<renewal::Traffic>,
 }
 impl Drop for Peer { fn drop(&mut self) { self.signer.zeroize(); self.storage.zeroize(); self.archive_key.zeroize(); self.transport_secret.zeroize(); } }
 #[derive(Clone, Serialize, Deserialize)]
@@ -142,6 +154,7 @@ fn media_kind(value: &Value) -> Option<&'static str> {
     match (manifest.get("version")?.as_u64()?, manifest.get("type")?.as_str()?) {
         (1, "image/jpeg") => Some("image"),
         (2, "audio/mp4") => Some("voice"),
+        (2, "application/octet-stream") => Some("file"),
         _ => None,
     }
 }
@@ -154,14 +167,22 @@ enum Request {
     Answer { id: String, bundle: String }, Confirm { id: String, code: String },
     Send { id: String, operation_id: String, text: String, created_at: u64, reply_to: Option<String>,
         #[serde(default)] one_time: bool, #[serde(default)] password: Option<Password> },
-    UpdateKeys { id: String, operation_id: String },
+    UpdateKeys { id: String, operation_id: String, #[serde(default)] reservation: Option<String> },
     Import { packet: String, #[serde(default)] received_at: Option<u64> }, Read { id: String, receipt: String, #[serde(default)] password: Option<Password>,
         #[serde(default)] automatic: bool },
     Inspect { id: String, receipt: String },
+    ControlStatus {},
+    ProcessControl { id: String, receipt: String, #[serde(default)] reservation: Option<String> },
+    RenewalStatus { id: String },
+    ReserveRenewal { id: String, operation_id: String },
+    CancelRenewal { id: String, operation_id: String },
+    CompleteRenewal { id: String, operation_id: String },
     CompleteMedia { id: String, receipt: String },
+    FileStatus {},
     Resend { id: String, message: String }, DeleteMessage { id: String, message: String },
     Retire { id: String }, Rename { id: String, name: String },
     TransportExport { id: String },
+    NotesBinding { id: String },
     CallExport { id: String, context: String },
     CallStatus {},
     TransportDeliveries { id: String },
@@ -172,11 +193,12 @@ fn new_peer(connection: String, role: &str) -> Result<(Peer, Provider, Signature
     let identity = hash(&signer.to_public_vec());
     let own = Bundle { domain: DOMAIN.into(), version: 3, suite: CS as u16,
         connection, role: role.into(), parent: String::new(), identity, data: String::new() };
-    let peer = Peer { name: String::new(), signer: enc(&signer)?, storage: vec![], own, other: None,
+    let peer = Peer { personal_notes: false, name: String::new(), signer: enc(&signer)?, storage: vec![], own, other: None,
         confirmed: false, archive_key: random_key()?, pending: BTreeMap::new(), outbox: BTreeMap::new(),
         archives: BTreeMap::new(), consumed: BTreeSet::new(), receipt_ids: BTreeMap::new(), used_ids: BTreeSet::new(),
         recovery_id: None, recovery_ack: None, message_times: BTreeMap::new(),
-        history_order: Vec::new(),
+        history_order: Vec::new(), renewal: None, renewal_finished: None,
+        renewal_traffic: Some(renewal::Traffic::default()),
         transport_secret: None, transport_epoch: 0, transport_deliveries: BTreeMap::new(), hidden_controls: BTreeSet::new(), once_receipts: BTreeSet::new(), media_waiting: BTreeSet::new() };
     Ok((peer, Provider::default(), signer))
 }
@@ -194,13 +216,14 @@ fn code(p: &Peer) -> Result<String, VaultError> {
     Ok(binding(p)?.as_bytes().chunks(4).map(|b| std::str::from_utf8(b).unwrap()).collect::<Vec<_>>().join("-"))
 }
 fn summary(id: &str, p: &Peer) -> Result<Value, VaultError> {
-    Ok(json!({"id":id,"name":p.name,"bundle":enc(&p.own)?,"role":p.own.role,"confirmed":p.confirmed,
-        "code": if p.other.is_some() { Some(code(p)?) } else { None },
-        "can_send":p.confirmed && p.other.is_some() && p.recovery_id.is_none(),
+    Ok(json!({"id":id,"name":p.name,"personal_notes":p.personal_notes,"bundle":if p.personal_notes {String::new()} else {enc(&p.own)?},"role":p.own.role,"confirmed":p.confirmed,
+        "code": if !p.personal_notes && p.other.is_some() { Some(code(p)?) } else { None },
+        "can_send":p.confirmed && p.other.is_some() && p.recovery_id.is_none() && p.renewal.is_none() && (!p.personal_notes || p.archives.len() < HISTORY_LIMIT),
         "recovery_pending":p.recovery_id.is_some(),"recovery_ack":p.recovery_ack,
         "recovery_packet":p.outbox.iter().find(|(_,o)| p.recovery_id.as_ref().is_some_and(|r| &hash(o.packet.as_bytes())[..32] == r)).map(|(id,_)|id),
         "pending":p.pending.keys().collect::<Vec<_>>(),
-        "outbox":p.outbox.keys().filter(|id| !p.hidden_controls.contains(*id)).collect::<Vec<_>>(),"archives":p.archives.keys().collect::<Vec<_>>(),
+        "outbox":p.outbox.keys().filter(|id| !p.hidden_controls.contains(*id)).collect::<Vec<_>>(),
+        "archives":p.archives.keys().filter(|id| !p.hidden_controls.contains(*id)).collect::<Vec<_>>(),
         "message_time_support":1,"message_times":p.message_times,
         "history_limit":HISTORY_LIMIT,"removed_messages":removed_attachment_ids(p),
         "protocol":"MLS/X-Wing/ML-DSA-44","protocol_version":3}))
@@ -242,6 +265,7 @@ fn removed_attachment_ids(p: &Peer) -> BTreeSet<String> {
     removed
 }
 fn retain_history(p: &mut Peer, connection: &str) -> Result<Vec<String>, VaultError> {
+    if p.personal_notes { return Ok(Vec::new()); }
     let mut order = std::mem::take(&mut p.history_order);
     // A read changes a pending receipt into its authenticated application ID.
     for item in &mut order {
@@ -349,8 +373,10 @@ fn validate_message(m: &Message, p: &Peer, incoming: bool) -> Result<(), VaultEr
 pub(super) fn request(state: &str, request: &str) -> Result<(String, String), VaultError> {
     if state.len() > MAX_STATE { return Err(VaultError::Capacity); }
     let mut state: State = reject(serde_json::from_str(state))?;
-    if state.version != 3 || state.connections.len() > 8 { return Err(VaultError::Rejected); }
+    if state.version != 3 { return Err(VaultError::Rejected); }
+    notes::validate(&state)?;
     let operation: Request = parse(request)?;
+    notes::guard(&operation)?;
     let contact = match &operation {
         Request::Send { id, .. } => Some(id.clone()),
         Request::Import { packet, .. } => Some(parse::<Envelope>(packet)?.connection),
@@ -375,7 +401,39 @@ pub(super) fn request(state: &str, request: &str) -> Result<(String, String), Va
     Ok((next.to_string(), enc(&result)?))
 }
 fn dispatch(s: &mut State, r: Request) -> Result<Value, VaultError> {
+    // Internal control processing must never use the generic Read result as a
+    // fallback. Normalize only the control operation, retaining this private
+    // discriminator through every archive/application return path below.
+    let control_only = matches!(&r, Request::ProcessControl { .. });
+    let control_reservation = match &r {
+        Request::ProcessControl { reservation, .. } => reservation.clone(),
+        _ => None,
+    };
+    let r = match r {
+        Request::ProcessControl { id, receipt, .. } =>
+            Request::Read { id, receipt, password: None, automatic: false },
+        other => other,
+    };
     match r {
+        Request::FileStatus {} => Ok(json!({"pending_file_version":1})),
+        Request::ControlStatus {} => Ok(json!({"control_processing_version":1})),
+        Request::ProcessControl { .. } => Err(VaultError::Rejected),
+        Request::RenewalStatus { id } => {
+            let p = s.connections.get(&id).ok_or(VaultError::Rejected)?; ready(p)?;
+            renewal::status(p)
+        }
+        Request::ReserveRenewal { id, operation_id } => {
+            let p = s.connections.get_mut(&id).ok_or(VaultError::Rejected)?; ready(p)?;
+            renewal::reserve(p, &operation_id)
+        }
+        Request::CancelRenewal { id, operation_id } => {
+            let p = s.connections.get_mut(&id).ok_or(VaultError::Rejected)?; ready(p)?;
+            renewal::cancel(p, &operation_id)
+        }
+        Request::CompleteRenewal { id, operation_id } => {
+            let p = s.connections.get_mut(&id).ok_or(VaultError::Rejected)?; ready(p)?;
+            renewal::complete(p, &operation_id)
+        }
         Request::Inspect { id, receipt } => {
             let value = inspect(s.connections.get(&id).ok_or(VaultError::Rejected)?,&id,&receipt)?;
             // Internal retention classification is not part of the reader API.
@@ -400,7 +458,7 @@ fn dispatch(s: &mut State, r: Request) -> Result<Value, VaultError> {
         Request::CallStatus {} => Ok(json!({"version":1})),
         Request::CallExport { id, context } => {
             let p = s.connections.get_mut(&id).ok_or(VaultError::Rejected)?; ready(p)?;
-            if p.recovery_id.is_some() || context.len() != 64 ||
+            if p.renewal.is_some() || p.recovery_id.is_some() || context.len() != 64 ||
                 !context.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()) {
                 return Err(VaultError::Rejected);
             }
@@ -452,32 +510,47 @@ fn dispatch(s: &mut State, r: Request) -> Result<Value, VaultError> {
             p.transport_deliveries.insert(message, delivery.clone());
             reject(serde_json::to_value(delivery))
         }
-        Request::List {} => Ok(json!({"connections":s.connections.iter().map(|(id,p)|summary(id,p)).collect::<Result<Vec<_>,_>>()?})),
+        Request::List {} => {
+            notes::ensure(s)?;
+            let contacts = s.connections.iter().filter(|(_,p)| !p.personal_notes);
+            let local = s.connections.iter().filter(|(_,p)| p.personal_notes);
+            Ok(json!({"connections":contacts.chain(local).map(|(id,p)|summary(id,p)).collect::<Result<Vec<_>,_>>()?}))
+        },
+        Request::NotesBinding { id } => {
+            let p = s.connections.get(&id).ok_or(VaultError::Rejected)?;
+            if !p.personal_notes { return Err(VaultError::Rejected); }
+            Ok(json!({"own":p.own.identity,"peer":p.own.identity}))
+        },
         Request::PanicClear { name_prefix } => {
             if name_prefix != "Contact" && name_prefix != "Kontakt" { return Err(VaultError::Rejected); }
-            for (index, p) in s.connections.values_mut().enumerate() {
+            let mut contact_index = 0;
+            for p in s.connections.values_mut() {
                 // Preserve ratchet state, identities and replay protection. A key
                 // renewal in flight still needs its non-message control packet.
                 let controls: BTreeSet<String> = p.outbox.iter().filter(|(id,o)|
                     p.recovery_ack.as_ref() == Some(*id)
+                    || renewal::protects(p, id)
                     || p.recovery_id.as_ref().is_some_and(|r| &hash(o.packet.as_bytes())[..32] == r))
                     .map(|(id,_)| id.clone()).collect();
-                p.consumed.extend(p.pending.keys().cloned());
-                p.pending.clear();
+                // Preserve only authenticated renewal controls, never pending
+                // application ciphertext, when a reserved exchange is in flight.
+                let pending_controls = renewal::pending_controls(p);
+                p.consumed.extend(p.pending.keys().filter(|r| !pending_controls.contains(*r)).cloned());
+                p.pending.retain(|r, _| pending_controls.contains(r));
                 p.archives.clear();
                 p.media_waiting.clear();
                 p.outbox.retain(|id,_| controls.contains(id));
                 p.hidden_controls = controls;
                 p.message_times.clear();
                 p.transport_deliveries.clear();
-                p.name = format!("{name_prefix} {}", index + 1);
+                if !p.personal_notes { contact_index += 1; p.name = format!("{name_prefix} {contact_index}"); }
             }
             Ok(json!({"cleared":true}))
         }
         Request::Offer { production } => {
             // This entrypoint always uses PQ, independent of the legacy UI flag.
             let _ = production;
-            if s.connections.len() >= 8 { return Err(VaultError::Capacity); }
+            if notes::count(s) >= 8 { return Err(VaultError::Capacity); }
             let connection = id()?;
             let (mut p, provider, signer) = new_peer(connection.clone(), "offer")?;
             let kp = reject(KeyPackage::builder().build(CS, &provider, &signer, credential(&signer)))?;
@@ -486,7 +559,7 @@ fn dispatch(s: &mut State, r: Request) -> Result<Value, VaultError> {
             let out = summary(&connection, &p)?; s.connections.insert(connection, p); Ok(out)
         }
         Request::Join { bundle } => {
-            if s.connections.len() >= 8 { return Err(VaultError::Capacity); }
+            if notes::count(s) >= 8 { return Err(VaultError::Capacity); }
             let offer: Bundle = parse(&bundle)?; offer.validate()?;
             if offer.role != "offer" || s.connections.contains_key(&offer.connection) || s.retired.contains(&offer.connection) { return Err(VaultError::Rejected); }
             let (mut p, provider, signer) = new_peer(offer.connection.clone(), "answer")?;
@@ -549,7 +622,13 @@ fn dispatch(s: &mut State, r: Request) -> Result<Value, VaultError> {
                 }
                 return Ok(json!({"packet":old.packet}));
             }
-             if p.recovery_id.is_some() { return Err(VaultError::Rejected); }
+            if p.personal_notes {
+                if p.archives.len() >= HISTORY_LIMIT { return Err(VaultError::Capacity); }
+                if serde_json::from_str::<Value>(&text).is_ok_and(|v| v["domain"] == "qyveil-stellar-payment-v1") {
+                    return Err(VaultError::Rejected);
+                }
+            }
+             if p.renewal.is_some() || p.recovery_id.is_some() { return Err(VaultError::Rejected); }
             if p.used_ids.contains(&operation_id) || p.archives.len() >= MAX_ITEMS || p.outbox.len() >= MAX_ITEMS || p.used_ids.len() >= 4096 { return Err(VaultError::Capacity); }
             let padding_len = 128 + (u16::from_le_bytes([random_key()?[0], random_key()?[1]]) & 511) as usize;
             let mut padding = vec![0; padding_len]; reject(getrandom::fill(&mut padding))?;
@@ -567,6 +646,7 @@ fn dispatch(s: &mut State, r: Request) -> Result<Value, VaultError> {
                 message.options.as_mut().ok_or(VaultError::Rejected)?.password=Some(PasswordEnvelope{salt:B64.encode(&salt[..16]),body:B64.encode(body)});
             }
             let plain = Zeroizing::new(enc(&message)?);
+            if p.personal_notes { return notes::store(p, &message, input, plain.as_bytes()); }
             let provider = Provider::load(&p.storage)?; let mut g = group(p, &provider)?;
             let signer: SignatureKeyPair = reject(serde_json::from_str(&p.signer))?;
             if signer.signature_scheme() != CS.signature_algorithm()
@@ -581,10 +661,12 @@ fn dispatch(s: &mut State, r: Request) -> Result<Value, VaultError> {
             p.archives.insert(operation_id.clone(), seal(&p.archive_key, &archive_aad(&id,&operation_id), plain.as_bytes())?);
             if created_at > 0 { p.message_times.insert(operation_id.clone(), created_at); }
             p.used_ids.insert(operation_id.clone()); p.outbox.insert(operation_id, Outbox { input, packet: packet.clone() });
+            renewal::sent(p)?;
             Ok(json!({"packet":packet}))
         }
-        Request::UpdateKeys { id, operation_id } => {
+        Request::UpdateKeys { id, operation_id, reservation } => {
             let p = s.connections.get_mut(&id).ok_or(VaultError::Rejected)?; ready(p)?;
+            renewal::check_update(p, &operation_id, reservation.as_deref())?;
             if let Some(old) = p.outbox.get(&operation_id) {
                 if old.input != "key-update" { return Err(VaultError::Rejected); }
                 return Ok(json!({"packet":old.packet}));
@@ -602,10 +684,12 @@ fn dispatch(s: &mut State, r: Request) -> Result<Value, VaultError> {
             let envelope = Envelope {domain:DOMAIN.into(),version:3,suite:CS as u16,connection:id.clone(),body};
             envelope.validate()?; let packet = enc(&envelope)?;
             p.recovery_id = Some(hash(packet.as_bytes())[..32].into());
+            renewal::committed(p, None);
             p.storage.zeroize(); p.storage = provider.save()?.to_vec();
             let plain = Zeroizing::new(enc(&json!({"kind":"key-update","text":"Key renewal: share this packet, then open the other phone's confirmation. / Schlüsselerneuerung: dieses Paket teilen, dann die Bestätigung des anderen Telefons öffnen."}))?);
             p.archives.insert(operation_id.clone(),seal(&p.archive_key,&archive_aad(&id,&operation_id),plain.as_bytes())?);
             p.used_ids.insert(operation_id.clone());
+            if p.renewal.is_some() { p.hidden_controls.insert(operation_id.clone()); }
             p.outbox.insert(operation_id,Outbox{input:"key-update".into(),packet:packet.clone()});
             Ok(json!({"packet":packet}))
         }
@@ -623,6 +707,14 @@ fn dispatch(s: &mut State, r: Request) -> Result<Value, VaultError> {
         }
         Request::Read { id, receipt, password, automatic } => {
             let p = s.connections.get_mut(&id).ok_or(VaultError::Rejected)?; ready(p)?;
+            if control_only { renewal::access(p, control_reservation.as_deref())?; }
+            if control_only && !p.pending.contains_key(&receipt) {
+                // Retry after a committed control operation is metadata-only.
+                // Do not open an archived application message on this path.
+                return if p.consumed.contains(&receipt) {
+                    Ok(json!({"control_processing_version":1,"processed":false}))
+                } else { Err(VaultError::Rejected) };
+            }
             let archive_id = p.receipt_ids.get(&receipt).unwrap_or(&receipt);
             if let Some(a) = p.archives.get(archive_id) {
                 let plain = open(&p.archive_key, &archive_aad(&id,archive_id), a)?;
@@ -659,6 +751,14 @@ fn dispatch(s: &mut State, r: Request) -> Result<Value, VaultError> {
                 ProcessedMessageContent::ApplicationMessage(m) => Zeroizing::new(m.into_bytes()),
                 ProcessedMessageContent::StagedCommitMessage(commit) => {
                     if automatic { return Ok(json!({"tap_required":true})); }
+                    renewal::check_commit(p, control_reservation.as_deref(), current_epoch.as_u64())?;
+                     // Never skip another unread packet to advance its epoch.
+                     // This is necessary, but NOT sufficient, for automation:
+                     // bilateral preparation and send/call coordination are
+                     // still required before starting an automatic renewal.
+                     if control_only && (p.pending.len() != 1 || !p.media_waiting.is_empty()) {
+                         return Err(VaultError::Rejected);
+                     }
                     // Concurrent locally initiated commits fail closed; do not silently fork.
                     if p.recovery_id.is_some() || p.archives.len()+2 > MAX_ITEMS
                         || p.outbox.len() >= MAX_ITEMS { return Err(VaultError::Rejected); }
@@ -681,24 +781,40 @@ fn dispatch(s: &mut State, r: Request) -> Result<Value, VaultError> {
                     p.archives.insert(receipt.clone(),seal(&p.archive_key,&archive_aad(&id,&receipt),notice.as_bytes())?);
                     p.archives.insert(ack_id.clone(),seal(&p.archive_key,&archive_aad(&id,&ack_id),ack_plain.as_bytes())?);
                     p.outbox.insert(ack_id.clone(),Outbox{input:"key-update-ack".into(),packet});
-                    p.used_ids.insert(ack_id.clone()); p.recovery_ack=Some(ack_id);
+                    p.used_ids.insert(ack_id.clone()); p.recovery_ack=Some(ack_id.clone());
+                    if p.renewal.is_some() {
+                        p.hidden_controls.insert(receipt.clone()); p.hidden_controls.insert(ack_id.clone());
+                    }
+                    renewal::committed(p, Some(ack_id.clone()));
                     p.storage.zeroize(); p.storage=provider.save()?.to_vec();
                     p.pending.remove(&receipt); p.consumed.insert(receipt);
-                    return reject(serde_json::from_str(&notice));
+                    return if control_only {
+                        Ok(json!({"control_processing_version":1,"processed":true,
+                            "control":"commit","ack_id":ack_id}))
+                    } else { reject(serde_json::from_str(&notice)) };
                 },
                 _ => return Err(VaultError::Rejected),
             };
             let message: Message = reject(serde_json::from_slice(&plain))?; validate_message(&message, p, true)?;
+             // Check the authenticated kind before password handling, media
+             // exposure, one-time consumption or any application-state write.
+             if control_only && message.kind != "key-update-ack" {
+                 return Err(VaultError::Rejected);
+             }
             if automatic && (message.kind != "text" || message.options.as_ref().is_some_and(|o|o.one_time || o.password.is_some())) {
                 return Ok(json!({"tap_required":true}));
             }
             let revealed=reveal_message(&message,password.as_ref())?;
             if revealed["password_required"]==true {return Ok(revealed);}
             if message.kind == "key-update-ack" {
+                renewal::check_ack(p, control_reservation.as_deref(), current_epoch.as_u64())?;
                 if message_epoch != current_epoch || p.recovery_id.is_none()
                     || message.metadata.reply_to != p.recovery_id { return Err(VaultError::Rejected); }
                 p.recovery_id = None;
+                if p.renewal.is_some() { p.hidden_controls.insert(message.id.clone()); }
+                renewal::confirmed(p);
             } else if message_epoch == current_epoch { p.recovery_ack = None; }
+            if message.kind == "text" && message_epoch == current_epoch { renewal::received(p)?; }
             if p.used_ids.contains(&message.id) { return Err(VaultError::Rejected); }
             p.storage.zeroize(); p.storage = provider.save()?.to_vec();
             if revealed["one_time"]!=true || revealed["media_pending"]==true {
@@ -710,7 +826,9 @@ fn dispatch(s: &mut State, r: Request) -> Result<Value, VaultError> {
             }
             p.used_ids.insert(message.id.clone()); p.pending.remove(&receipt);
             p.receipt_ids.insert(receipt.clone(), message.id.clone()); p.consumed.insert(receipt);
-            Ok(revealed)
+            Ok(if control_only {
+                json!({"control_processing_version":1,"processed":true,"control":"ack"})
+            } else { revealed })
         }
         Request::Resend { id, message } => {
             let p = s.connections.get(&id).ok_or(VaultError::Rejected)?; ready(p)?;
@@ -720,7 +838,7 @@ fn dispatch(s: &mut State, r: Request) -> Result<Value, VaultError> {
             let p = s.connections.get_mut(&id).ok_or(VaultError::Rejected)?;
             let media_id = p.receipt_ids.get(&message).unwrap_or(&message).clone();
             p.media_waiting.remove(&media_id);
-            if p.recovery_ack.as_ref() == Some(&message)
+            if renewal::protects(p, &message) || p.recovery_ack.as_ref() == Some(&message)
                 || p.outbox.get(&message).is_some_and(|o|p.recovery_id.as_ref().is_some_and(|r| &hash(o.packet.as_bytes())[..32] == r)) {
                 return Err(VaultError::Rejected);
             }
@@ -813,7 +931,7 @@ impl NativeVault {
         let state = match saved { Some(b) => Zeroizing::new(unpack_saved(&self.key,&b)?.state.clone()), None => Zeroizing::new(empty_state().into()) };
         let (next, result) = request(&state, &input)?;
         let next = Zeroizing::new(next); let result = Zeroizing::new(result);
-        if matches!(parse::<Request>(&input)?, Request::Inspect { .. }) {
+        if matches!(parse::<Request>(&input)?, Request::Inspect { .. } | Request::FileStatus {} | Request::ControlStatus {} | Request::RenewalStatus { .. }) {
             // Read-only SQL path: keep even the encrypted row/checkpoint unchanged.
             // The owner still reconciles and finalizes the existing freshness witness.
             return enc(&json!({"result":result.as_str(),"checkpoint":previous,"previous":previous}));

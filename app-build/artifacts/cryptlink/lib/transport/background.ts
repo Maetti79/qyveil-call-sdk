@@ -1,4 +1,5 @@
 import { requireOptionalNativeModule } from 'expo';
+import { Platform } from 'react-native';
 
 export type NotificationPermission = 'notDetermined' | 'denied' | 'authorized' | 'provisional' | 'ephemeral' | 'unknown';
 export type BackgroundStatus = {
@@ -9,6 +10,9 @@ export type BackgroundStatus = {
   automaticSetup?: boolean;
 };
 interface BackgroundModule {
+  scheduledReminderVersion?(): number;
+  backgroundScheduleReminder?(message: string, at: number, english: boolean): Promise<void>;
+  backgroundRemoveReminder?(message: string): Promise<void>;
   backgroundTransportVersion(): number;
   backgroundStatus(): Promise<BackgroundStatus>;
   backgroundSetEnabled(enabled: boolean): Promise<void>;
@@ -17,6 +21,19 @@ interface BackgroundModule {
   backgroundTestNotification?(): Promise<void>;
   backgroundRetryRegistration?(): Promise<void>;
   backgroundTestRemoteNotification?(): Promise<{providerAccepted:boolean;deliveryConfirmed:false}>;
+}
+export const scheduledRemindersAvailable = Platform.OS === 'web'
+  || requireOptionalNativeModule<BackgroundModule>('QyveilBackgroundTransport')?.scheduledReminderVersion?.() === 1;
+export async function setScheduledReminder(message: string, at: number, english = false): Promise<void> {
+  if (Platform.OS === 'web') return; // Browser timers cannot promise a closed-tab notification.
+  const native = module();
+  if (!native?.backgroundScheduleReminder || native.scheduledReminderVersion?.() !== 1)
+    throw Error('SCHEDULE_REMINDER_REQUIRES_NEW_IPHONE_BUILD');
+  await native.backgroundScheduleReminder(message, at, english);
+}
+export async function removeScheduledReminder(message: string): Promise<void> {
+  if (Platform.OS === 'web') return;
+  await module()?.backgroundRemoveReminder?.(message);
 }
 function module(): BackgroundModule | null {
   const native = requireOptionalNativeModule<BackgroundModule>('QyveilBackgroundTransport');

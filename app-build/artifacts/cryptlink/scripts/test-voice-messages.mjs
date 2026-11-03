@@ -103,6 +103,8 @@ try {
   assert.ok(content(find('voice-timer')).includes('(-1 s)'));
   h.seconds = 300; h.recording = false; await tick();
   assert.ok(find('voice-preview')); assert.ok(find('voice-send')); assert.ok(find('voice-rerecord'));
+  props.useLabel = 'Use recording'; await render();
+  assert.equal(find('voice-send').props.label, 'Use recording');
   await press('voice-preview'); assert.equal(h.playing, true);
   await press('voice-send'); assert.equal(h.sent, 1); assert.equal(h.playing, false); assert.equal(h.closed, 1);
   props.visible = false; await render();
@@ -125,11 +127,15 @@ try {
   assert.match(native, /didEnterBackgroundNotification/);
   assert.match(native, /interruptionNotification/);
   const privacy = await readFile(path.join(root, 'modules/cryptlink-guard/ios/CryptLinkPrivacyView.swift'), 'utf8');
-  assert.match(privacy, /!voiceOpened, PrivacySession.safe/);
+  assert.match(privacy, /if !self.voiceOpened \{[\s\S]*?self.voiceOpened = true/);
+  assert.match(privacy, /playback.onStart =/);
   assert.match(privacy, /voicePlayback\?\.revoke\(\)/);
   assert.match(privacy, /min\(305, duration \+ 5\)/);
   const send = await readFile(path.join(root, 'components/RatchetScreen.tsx'), 'utf8');
-  assert.match(send, /send\(peer, value\)/);
+  assert.match(send, /setImage\(value\)/, 'recording is staged as an attachment');
+  assert.match(send, /onPress=\{\(\) => void send\(peer\)\}/, 'only the composer action encrypts the staged attachment');
+  const handoff = send.slice(send.indexOf('<VoiceRecordingModal'), send.indexOf('{appLock.unlocked && remove'));
+  assert.doesNotMatch(handoff, /send\(peer/, 'taking a recording must not auto-send');
   assert.match(send, /sendFields\(opts\)/);
   const transfer = await readFile(path.join(root, 'components/MessageTransferActions.tsx'), 'utf8');
   assert.match(transfer, /if \(image && kind !== 'local'\) return/);

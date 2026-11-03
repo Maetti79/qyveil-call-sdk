@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { textStyles } from '@/constants/typography';
 import { useFocusEffect } from 'expo-router';
 import { ActivityIndicator, AppState, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
@@ -15,6 +16,7 @@ import { QrDetectionOverlay } from '@/components/QrDetectionOverlay';
 import { inspectPacket as inspect, type Inspected } from '@/lib/ratchet-packet';
 export { inspectPacket as inspect, type Inspected } from '@/lib/ratchet-packet';
 import { TextInput } from '@/components/LocalizedTextInput';
+import { AutoGrowInput, COMPOSER_CONTROL_HEIGHT, COMPOSER_ROW_GAP } from '@/components/AutoGrowInput';
 import { AppText, layout, type Tone } from '@/components/ui';
 import { useColors } from '@/hooks/useColors';
 import { MAX_LAB_LINK, unpackLabInput } from '@/lib/ratchet-lab';
@@ -66,8 +68,8 @@ export function StepHead({ kicker, title, body }: { kicker?: string; title: stri
   const c = useColors();
   return <View style={{ gap: 6 }}>
     {kicker && <AppText literal variant="small" style={{ color: c.primary, letterSpacing: 1.2 }}>{kicker.toUpperCase()}</AppText>}
-    <AppText literal variant="title" style={{ fontSize: 23, lineHeight: 30 }} accessibilityRole="header">{title}</AppText>
-    {body && <AppText literal variant="small" style={{ color: c.mutedForeground, fontSize: 13, lineHeight: 19 }}>{body}</AppText>}
+    <AppText literal variant="title" accessibilityRole="header">{title}</AppText>
+    {body && <AppText literal variant="small" style={{ color: c.mutedForeground }}>{body}</AppText>}
   </View>;
 }
 
@@ -81,7 +83,7 @@ export function readLink(value: string, production: boolean, t: Tr): { raw: stri
   if (text.length > MAX_LAB_LINK) throw new Hint(t('Zu lang für einen Qyveil-Link. Nur den einen erhaltenen Link einfügen.', 'Too long for a Qyveil link. Paste only the single link you received.'));
   if (/^https?:\/\//i.test(text)) throw new Hint(t('Das ist eine Webadresse, kein Qyveil-Link. Den Link verwenden, der mit cryptlink:// beginnt.', 'This is a web address, not a Qyveil link. Use the link that starts with cryptlink://.'));
   const lab = /^cryptlink:\/\/ratchet-lab\b/i.test(text);
-  const prod = /^cryptlink:\/\/ratchet([/?]|$)/i.test(text);
+  const prod = /^cryptlink:\/\/message([/?]|$)/i.test(text);
   if (production && lab) throw new Hint(t('Dieser Link stammt aus der Entwicklungsvorschau und funktioniert hier nicht.', 'This link comes from the development preview and does not work here.'));
   if (!production && prod) throw new Hint(t('Dieser Link stammt aus der iPhone-App und funktioniert nicht in der Vorschau.', 'This link comes from the iPhone app and does not work in the preview.'));
   if (/^cryptlink:\/\//i.test(text) && !lab && !prod) throw new Hint(t('Dieser Link stammt aus einer älteren Qyveil-Version und funktioniert nicht mehr.', 'This link comes from an older Qyveil version and no longer works.'));
@@ -149,8 +151,10 @@ export function LinkOut({ link, t, browser, testID, showCopy = true, methods = D
   </View>;
 }
 
-export function LinkIn({ value, onChange, t, placeholder, disabled, testID, tone, methods = DEFAULT_TRANSFERS }: {
+export function LinkIn({ value, onChange, t, placeholder, disabled, testID, tone, methods = DEFAULT_TRANSFERS, onSubmit, submitLabel, submitBusy }: {
   value: string; onChange: (v: string) => void; t: Tr; placeholder: string; disabled?: boolean; testID: string; tone?: Tone; methods?: Readonly<TransferPreferences>;
+  /** Optional capsule mode: round Paste left, auto-growing input, round submit right. */
+  onSubmit?: () => void; submitLabel?: string; submitBusy?: boolean;
 }) {
   const c = useColors(); const [scanning, setScanning] = useState(false); const [op, setOp] = useState<Op>();
   const [audioOpen, setAudioOpen] = useState(false);
@@ -189,15 +193,33 @@ export function LinkIn({ value, onChange, t, placeholder, disabled, testID, tone
       else { onChange(v); setOp(undefined); }
     } catch { setOp({ state: 'error', text: t('Einfügen nicht erlaubt. Lange ins Feld tippen und Einfügen wählen.', 'Paste not allowed. Long-press the field and choose Paste.') }); }
   }
-  return <View style={{ gap: 10 }}>
-    <TextInput testID={`${testID}-input`} accessibilityLabel={placeholder} placeholder={placeholder} placeholderTextColor={c.mutedForeground}
-      value={isImagePacket(value) ? t('Verschlüsselter Anhang wird importiert …', 'Importing encrypted attachment …') : value} onChangeText={v => { onChange(v); setOp(undefined); }} editable={!disabled && !isImagePacket(value)} multiline maxLength={MAX_LAB_LINK}
-      autoCapitalize="none" autoCorrect={false} style={[layout.input, s.small, { color: c.foreground, borderColor: tone === 'receive' ? c.receiveBorder : c.input, maxHeight: 120 }]} />
-    <View style={[layout.row, { flexWrap: 'wrap' }]}>
+  const shown = isImagePacket(value) ? t('Verschlüsselter Anhang wird importiert …', 'Importing encrypted attachment …') : value;
+  const accent = tone === 'receive' ? c.receive : c.primary;
+  const submitOff = !!disabled || !value.trim() || isImagePacket(value);
+  const round = (off: boolean, filled: boolean) => ({ pressed }: { pressed: boolean }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: 'center' as const, justifyContent: 'center' as const,
+    backgroundColor: filled ? accent : 'transparent', opacity: off ? .38 : pressed ? .75 : 1, transform: [{ scale: pressed ? .94 : 1 }] });
+  return <View style={{ gap: onSubmit ? COMPOSER_ROW_GAP : 10 }}>
+    {onSubmit ? <View testID={`${testID}-capsule`} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 2, paddingHorizontal: 4, paddingVertical: 4,
+      minHeight: COMPOSER_CONTROL_HEIGHT + 8, borderRadius: 26, borderWidth: 1, borderColor: tone === 'receive' ? c.receiveBorder : c.input, backgroundColor: c.card }}>
+      <Pressable testID={`${testID}-paste`} accessibilityRole="button" accessibilityLabel={t('Einfügen', 'Paste')} accessibilityState={{ disabled: !!disabled }}
+        disabled={disabled} onPress={() => void paste()} style={round(!!disabled, false)}>
+        <Feather name="clipboard" size={19} color={accent} />
+      </Pressable>
+      <AutoGrowInput testID={`${testID}-input`} accessibilityLabel={placeholder} placeholder={placeholder} placeholderTextColor={c.mutedForeground}
+        value={shown} onChangeText={v => { onChange(v); setOp(undefined); }} editable={!disabled && !isImagePacket(value)} maxLength={MAX_LAB_LINK} maxLines={4}
+        autoCapitalize="none" autoCorrect={false} style={{ color: c.foreground }} />
+      <Pressable testID={`${testID}-submit`} accessibilityRole="button" accessibilityLabel={submitLabel ?? t('Entschlüsseln', 'Decrypt')}
+        accessibilityState={{ disabled: submitOff, busy: !!submitBusy }} disabled={submitOff} onPress={onSubmit} style={round(submitOff, true)}>
+        {submitBusy ? <ActivityIndicator color={c.card} /> : <Feather name="unlock" size={19} color={c.card} />}
+      </Pressable>
+    </View> : <TextInput testID={`${testID}-input`} accessibilityLabel={placeholder} placeholder={placeholder} placeholderTextColor={c.mutedForeground}
+      value={shown} onChangeText={v => { onChange(v); setOp(undefined); }} editable={!disabled && !isImagePacket(value)} multiline maxLength={MAX_LAB_LINK}
+      autoCapitalize="none" autoCorrect={false} style={[layout.input, s.small, { color: c.foreground, borderColor: tone === 'receive' ? c.receiveBorder : c.input, maxHeight: 120 }]} />}
+    <View testID={`${testID}-controls`} style={[layout.row, { flexWrap: 'wrap', alignItems: 'center', minHeight: onSubmit ? COMPOSER_CONTROL_HEIGHT : undefined }]}>
       {methods.local && <NearbyTransfer tone={tone} buttonLabel={t('iPhone zu iPhone · RX', 'Phone-to-Phone RX')} t={t} disabled={disabled} testID={`${testID}-nearby`} onReceive={packet => {
         onChange(packet); setOp(undefined);
       }} />}
-      <Chip testID={`${testID}-paste`} icon="clipboard" label={t('Einfügen', 'Paste')} tone={tone} disabled={disabled} onPress={() => void paste()} />
+      {!onSubmit && <Chip testID={`${testID}-paste`} icon="clipboard" label={t('Einfügen', 'Paste')} tone={tone} disabled={disabled} onPress={() => void paste()} />}
       {methods.qr && (!scanning ? <Chip testID={`${testID}-scan`} icon="camera" label={t('QR scannen', 'Scan QR')} tone={tone} disabled={disabled} onPress={() => void scan()} />
         : <Chip testID={`${testID}-scan-cancel`} icon="x" label={t('Scan abbrechen', 'Cancel scan')} tone={tone} onPress={cancelScan} />)}
       {methods.audio && <Chip testID={`${testID}-audio-open`} icon="mic" label="Audio" tone={tone} disabled={disabled}
@@ -376,10 +398,10 @@ export function PairScanner({ testID, t, label, disabled, onScan }: {
 const s = StyleSheet.create({
   scanBtn: { minHeight: 56, borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 18 },
   status: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', paddingVertical: 8, borderRadius: 10 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 999, borderWidth: 1 },
+  chip: { minHeight: COMPOSER_CONTROL_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 999, borderWidth: 1 },
   details: { borderTopWidth: 1, paddingTop: 10 },
   detailsHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
   qr: { alignSelf: 'center', padding: 8, borderRadius: 14 },
   camera: { height: 260, borderRadius: 16, overflow: 'hidden', borderWidth: 1 },
-  small: { fontSize: 13, padding: 12, ...(Platform.OS === 'web' ? { wordBreak: 'break-all' } as object : {}) },
+  small: { ...textStyles.small, padding: 12, ...(Platform.OS === 'web' ? { wordBreak: 'break-all' } as object : {}) },
 });

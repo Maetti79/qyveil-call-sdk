@@ -43,7 +43,7 @@ function checkPage(headers, html, production = true) {
   }
   assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval|https:|http:|replit\.com|\*/);
   assert.doesNotMatch(html, /\s(?:style|on[a-z]+)\s*=|<script[^>]+\bsrc\s*=|<base\b/i);
-  assert.match(html, /href="data:image\/svg\+xml,/);
+  assert.match(html, /<link rel="icon" type="image\/webp" href="[^"]*(?:\/media\/|__WEBSITE_MEDIA__\/)logo-navy\.webp" id="favicon">/, 'Q shield favicon from the fixed media allowlist');
   assert.match(html, /marker-end="url\(#ahw\)"/, 'Inline SVG local references retained');
   // An injected analytics script, same-origin script or modified inline script
   // has no source/hash permission. Do not authorize observed remote injection.

@@ -1,6 +1,7 @@
 // Real WASM <-> native Rust interoperability, not a mock native module.
 import assert from 'node:assert/strict';
-import { readFile, mkdtemp, rm } from 'node:fs/promises';
+import { access, readFile, mkdtemp, rm } from 'node:fs/promises';
+import { env } from 'node:process';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { tmpdir } from 'node:os';
@@ -8,12 +9,16 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inspectPacket } from '../lib/ratchet-packet.ts';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const interop = env.QYVEIL_INTEROP_BIN ?? path.join(root, 'crypto/olm-qualification/target/debug/examples/pq-interop');
+await access(interop).catch(() => {
+  throw new Error('Native reference executable missing. Build pq-interop or set QYVEIL_INTEROP_BIN to the compiled reference executable.');
+});
 const directory = await mkdtemp(path.join(tmpdir(), 'qyveil-interop-'));
 // Import generated ES module without changing the Expo package's CommonJS mode.
 const source = await readFile(path.join(root, 'public/ratchet-wasm/qyveil_lab.js'), 'utf8');
 const wasm = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
 await wasm.default({ module_or_path: await readFile(path.join(root, 'public/ratchet-wasm/qyveil_lab_bg.wasm')) });
-const process = spawn(path.join(root, 'crypto/olm-qualification/target/debug/examples/pq-interop'), [path.join(directory, 'test.sqlite')], { stdio: ['pipe', 'pipe', 'inherit'] });
+const process = spawn(interop, [path.join(directory, 'test.sqlite')], { stdio: ['pipe', 'pipe', 'inherit'] });
 const lines = createInterface({ input: process.stdout })[Symbol.asyncIterator]();
 const native = async (request) => {
   process.stdin.write(JSON.stringify(request) + '\n');

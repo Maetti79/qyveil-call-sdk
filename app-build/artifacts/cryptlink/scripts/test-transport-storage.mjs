@@ -40,7 +40,7 @@ const result = await build({
     const mount=async()=>{await act(async()=>{root=create(<VaultProvider><Probe/></VaultProvider>);});assert.equal(api.ready,true);assert.equal(api.error,null);};
     const call=async f=>{let result,error;await act(async()=>{try{result=await f();}catch(e){error=e;}});if(error)throw error;return result;};
     await mount();
-    for (const seconds of [1,15,30]) {
+    for (const seconds of [1,2,5,10,15,30,60,120,300]) {
       const deadline=readDeadline(100,1000,seconds);
       assert.equal(deadline.remaining(100,1000),seconds);
       assert.equal(deadline.expired(100+seconds*1000-1,1000),false);
@@ -50,12 +50,36 @@ const result = await build({
       await call(()=>api.saveSettings({...api.settings,readSeconds:seconds}));
       assert.equal(api.settings.readSeconds,seconds);
     }
-    for(const seconds of [0,31,1.5,NaN]) {
+    // Zero enables automatic reading; it is a valid preference, not a timed deadline.
+    assert.throws(()=>readDeadline(0,0,0));
+    await call(()=>api.saveSettings({...api.settings,readSeconds:0}));
+    assert.equal(api.settings.readSeconds,0);
+    await call(()=>api.saveSettings({...api.settings,readSeconds:300}));
+    for(const seconds of [-1,301,1.5,NaN,Infinity]) {
       assert.throws(()=>readDeadline(0,0,seconds));
       await assert.rejects(()=>call(()=>api.saveSettings({...api.settings,readSeconds:seconds})));
     }
     await act(async()=>root.unmount());await mount();
-    assert.equal(api.settings.readSeconds,30);
+    assert.equal(api.settings.readSeconds,300);
+     // Old settings inherit their old pairing choices once, never on later changes.
+     const prefMaster=decode(await keys.getItemAsync('test-key'),32);
+     const legacyPrefs=openVault(await storage.getItem('test-vault'),prefMaster);
+     delete legacyPrefs.settings.pairing;
+     legacyPrefs.settings.transfers={qr:false,local:false,push:false,audio:false};
+     await storage.setItem('test-vault',sealVault(legacyPrefs,prefMaster,new Uint8Array(randomBytes(12))));
+     await act(async()=>root.unmount());await mount();
+     assert.deepEqual(api.settings.pairing,{qr:false,local:false});
+     await call(()=>api.saveSettings({transfers:{qr:true,local:true,push:false,audio:false}}));
+     assert.deepEqual(api.settings.pairing,{qr:false,local:false});
+     await act(async()=>root.unmount());await mount();
+     assert.deepEqual(api.settings.pairing,{qr:false,local:false});
+     await call(()=>api.saveSettings({pairing:{qr:true,local:true}}));
+     await call(()=>api.saveSettings({transfers:{qr:false,local:false,push:false,audio:false}}));
+     await act(async()=>root.unmount());await mount();
+     assert.deepEqual(api.settings.pairing,{qr:true,local:true});
+     assert.deepEqual(api.settings.transfers,{qr:false,local:false,push:false,audio:false});
+     await assert.rejects(()=>call(()=>api.saveSettings({pairing:{qr:'false',local:true}})));
+     prefMaster.fill(0);
     const id=await call(()=>api.createConnection('Test'));
     const local=api.contacts[0],secret=new Uint8Array(randomBytes(32));
     const peer={...local,publicKey:publicKeyFor(secret),peerPublicKey:local.publicKey};

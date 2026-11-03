@@ -22,12 +22,14 @@ try {
   core(A, { operation: 'Confirm', id: offer.id, code: ready.code });
   core(B, { operation: 'Confirm', id: offer.id, code: answer.code });
   const binding = core(A, { operation: 'TransportExport', id: offer.id });
-  for (const voice of [false, true]) for (const [index, one_time, password] of [[0, false, undefined], [1, false, 'safe-test-pass'], [2, true, undefined], [3, true, 'safe-test-pass']]) {
-    const message = String(index + 1 + (voice ? 4 : 0)).repeat(32);
+  assert.equal(core(B, { operation: 'FileStatus' }).pending_file_version, 1);
+  for (const kind of ['image', 'voice', 'file']) for (const [index, one_time, password] of [[0, false, undefined], [1, false, 'safe-test-pass'], [2, true, undefined], [3, true, 'safe-test-pass']]) {
+    const message = (index + 1 + ['image','voice','file'].indexOf(kind) * 4).toString(16).repeat(32);
     const expected = { connection: offer.id, message, sender: binding.own, recipient: binding.peer };
     const jpeg = Uint8Array.from([255,216,255,192,0,17,8,0,1,0,1,3,1,17,0,2,17,0,3,17,0,255,217]);
-    const sealed = voice
-      ? helpers.encryptFile(jpeg, 'Qyveil-voice.m4a', expected, n => new Uint8Array(randomBytes(n)), 'audio/mp4')
+    const sealed = kind !== 'image'
+      ? helpers.encryptFile(jpeg, kind === 'voice' ? 'Qyveil-voice.m4a' : 'fixture.bin', expected,
+        n => new Uint8Array(randomBytes(n)), kind === 'voice' ? 'audio/mp4' : 'application/octet-stream')
       : helpers.encryptImage(jpeg, 1, 1, expected, n => new Uint8Array(randomBytes(n)));
     const text = 'QYVEIL_IMAGE_V1\n' + JSON.stringify(sealed.manifest);
     assert.ok(text.length <= 700, `manifest ${text.length} chars must fit existing MLS message`);
@@ -49,7 +51,7 @@ try {
     }
     const opened = core(B, { operation: 'Read', id: offer.id, receipt, ...(password ? { password } : {}) });
     assert.equal(opened.text, text);
-    assert.deepEqual((voice ? helpers.decryptFile : helpers.decryptImage)(sealed.ciphertext, JSON.parse(opened.text.split('\n')[1]),
+    assert.deepEqual((kind !== 'image' ? helpers.decryptFile : helpers.decryptImage)(sealed.ciphertext, JSON.parse(opened.text.split('\n')[1]),
       { connection: opened.connection, message: opened.id, sender: opened.sender, recipient: opened.recipient }), jpeg);
     if (one_time) {
       assert.equal(opened.media_pending, true);
@@ -69,5 +71,5 @@ try {
       assert.throws(() => core(B, { operation: 'Import', packet: sent.packet }));
     }
   }
-  console.log('PASS real PQ MLS: image and voice manifests fit; normal/password/one-time/combined, wrong password, exact retry and replay rejection. Synthetic attachment bytes, not an audio device test.');
+  console.log('PASS real PQ MLS: image/voice/generic file manifests; normal/password/one-time/combined, encrypted snapshot restart before/after ack, wrong password, exact retry and replay rejection. Synthetic bytes, not device evidence.');
 } finally { A.free(); B.free(); }

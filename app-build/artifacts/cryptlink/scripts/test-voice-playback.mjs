@@ -56,14 +56,18 @@ try {
   assert.equal(unsupported[0], 0);
 
   globalThis.document = { hidden: false };
-  const h = { React, qualified: 0, closed: 0 };
+  const h = { React, qualified: 0, closed: 0, palette: {
+    primary: '#7FD3C9', receive: '#8DB8F0', primaryForeground: '#06231F',
+    receiveForeground: '#0A1E38', icon: '#D8E3ED', foreground: '#EEF2F7',
+    secondary: '#15304F', mutedForeground: '#A9B8CC',
+  } };
   globalThis.__voicePlayback = h;
   const out = path.join(dir, 'component.cjs');
   const stubs = {
     'react-native': `export const View='View',Pressable='Pressable';export const Modal=p=>p.visible?h.React.createElement('Modal',p,p.children):null;`,
     '@expo/vector-icons': `export const Feather='Icon';`,
     './ui': `export const AppText='Text',Action='Action',Notice='Notice';`,
-    '@/hooks/useColors': `export const useColors=()=>({primary:'#5BFF45',receive:'#6CB6FF',background:'#000000',card:'#080D08',border:'#333'});`,
+    '@/hooks/useColors': `export const useColors=()=>h.palette;`,
   };
   await build({ entryPoints: [path.join(root, 'components/BrowserVoicePlayback.tsx')],
     outfile: out, bundle: true, platform: 'node', format: 'cjs', logLevel: 'silent',
@@ -78,12 +82,17 @@ try {
     async play() { this.paused = false; this.ended = false; node().props.onPlay(); },
     pause() { this.paused = true; node().props.onPause(); },
     removeAttribute() {}, load() {} };
-  const props = { data: 'AA==', english: true, tone: 'receive', onOpen: () => true,
+  let starts = 0;
+  const props = { data: 'AA==', english: true, tone: 'receive', onOpen: () => { starts++; return true; },
     onClose: () => h.closed++, onQualified: () => h.qualified++ };
   await act(async () => { tree = create(React.createElement(BrowserVoicePlayback, props),
     { createNodeMock: element => element.type === 'audio' ? player : null }); });
-  const button = id => tree.root.findByProps({ testID: id });
-  await act(async () => button('voice-playback-open').props.onPress());
+  const button = id => {
+    const node = tree.root.findByProps({ testID: id });
+    return { ...node, props: { ...node.props, onPress: () => node.props.onPress({ stopPropagation() {} }) } };
+  };
+  assert.equal(tree.root.findAllByProps({ testID: 'voice-playback-inline' }).length, 1);
+  assert.equal(tree.root.findAllByProps({ testID: 'voice-playback-open' }).length, 0);
   node = () => tree.root.findByType('audio');
   await act(async () => node().props.onLoadedMetadata());
   assert.equal(player.paused, true, 'opening does not autoplay');
@@ -92,6 +101,9 @@ try {
   assert.equal(player.paused, false);
   await act(async () => button('voice-playback-toggle').props.onPress());
   assert.equal(player.paused, true);
+  await act(async () => button('voice-playback-toggle').props.onPress());
+  assert.equal(starts, 1, 'pause and resume do not renew the viewing lease');
+  await act(async () => button('voice-playback-toggle').props.onPress());
   await act(async () => button('voice-playback-fwd10').props.onPress());
   assert.equal(player.currentTime, 10);
   assert.equal(tree.root.findByProps({ accessibilityRole: 'progressbar' }).props.accessibilityValue.now, 50);
@@ -107,18 +119,49 @@ try {
   assert.equal(player.currentTime, 0);
   await act(async () => button('voice-playback-back10').props.onPress());
   assert.equal(player.currentTime, 0, 'rewind clamps to zero');
-  assert.equal(button('voice-playback-toggle').props.style({ pressed: false }).backgroundColor, '#6CB6FF');
+  assert.equal(button('voice-playback-toggle').props.style({ pressed: false }).backgroundColor, '#8DB8F0');
+  assert.deepEqual(tree.root.findAllByType('Icon').map(icon => icon.props.color), ['#D8E3ED', '#D8E3ED', '#0A1E38', '#D8E3ED']);
   await act(async () => tree.update(React.createElement(BrowserVoicePlayback, { ...props, tone: undefined, english: false })));
-  assert.equal(button('voice-playback-toggle').props.style({ pressed: false }).backgroundColor, '#5BFF45');
+  assert.equal(button('voice-playback-toggle').props.style({ pressed: false }).backgroundColor, '#7FD3C9');
+  h.palette = { ...h.palette, primary: '#4D5E4C', receive: '#3F5A7A',
+    primaryForeground: '#F9F5EA', receiveForeground: '#F9F5EA', icon: '#72532F' };
+  await act(async () => tree.update(React.createElement(BrowserVoicePlayback, { ...props, english: false })));
+  assert.equal(button('voice-playback-toggle').props.style({ pressed: false }).backgroundColor, '#3F5A7A');
+  assert.deepEqual(tree.root.findAllByType('Icon').map(icon => icon.props.color), ['#72532F', '#72532F', '#F9F5EA', '#72532F']);
   assert.ok(tree.root.findAllByProps({ accessibilityLabel: '10 Sekunden zurück' }).length);
-  await act(async () => button('voice-playback-close').props.onPress());
-  assert.equal(h.closed, 1);
+  // A detached DOM audio element no longer dispatches React handlers. Model
+  // that here rather than asking an unmounted test tree for event props.
+  player.pause = () => { player.paused = true; };
+  await act(async () => tree.unmount()); tree = null;
+  assert.equal(player.paused, true, 'leaving the card stops inline playback');
 
   const native = await readFile(path.join(root, 'modules/cryptlink-guard/ios/QyveilVoicePlayback.swift'), 'utf8');
+  const colorSource = await readFile(path.join(root, 'constants/colors.ts'), 'utf8');
+  const navyColors = colorSource.slice(colorSource.indexOf('const navy'), colorSource.indexOf('const sand'));
+  const sandColors = colorSource.slice(colorSource.indexOf('const sand'));
+  for (const [nativeToken, appToken] of Object.entries({
+    background: 'background', card: 'card', text: 'foreground', muted: 'mutedForeground',
+    icon: 'icon', primary: 'primary', receive: 'receive',
+    primaryForeground: 'primaryForeground', receiveForeground: 'receiveForeground',
+  })) {
+    const match = native.match(new RegExp(`static var ${nativeToken}: UIColor \\{ color\\(0x([A-F0-9]{6}), 0x([A-F0-9]{6})\\)`));
+    assert.ok(match, `native voice palette contains ${nativeToken}`);
+    for (const [index, source] of [[1, navyColors], [2, sandColors]]) {
+      const token = source.match(new RegExp(`\\b${appToken}: '#([A-F0-9]{6})'`));
+      assert.equal(match[index], token?.[1], `voice ${nativeToken} matches app ${index === 1 ? 'Navy' : 'Sand'}`);
+    }
+  }
+  assert.doesNotMatch(native, /green: 1, blue: 0\.271|0\.424, green: 0\.714/);
+  assert.match(native, /button\.tintColor = VoicePlaybackInk\.icon/);
+  assert.match(native, /playButton\.tintColor = incoming \? VoicePlaybackInk\.receiveForeground : VoicePlaybackInk\.primaryForeground/);
   for (const symbol of ['backward.end.fill', 'gobackward.10', 'goforward.10', 'pause.fill', 'play.fill']) {
     assert.ok(native.includes(symbol));
   }
   assert.match(native, /coverage\?\.discontinuity\(position: target/);
+  assert.match(native, /func attachInline\(to container: UIView\)/);
+  assert.match(native, /container.addSubview\(view\)/);
+  assert.match(native, /if !player.isPlaying, onStart\?\(\) == false/);
+  assert.match(native, /Self.activePlayback = self/);
   assert.match(native, /waveformTask\?\.cancel\(\); waveformTask = nil; waveform\.clear\(\)/);
   assert.match(native, /player\.currentTime \/ player\.duration|position \/ player\.duration/);
   const peaks = await readFile(path.join(root, 'modules/cryptlink-guard/ios/QyveilVoiceWaveform.swift'), 'utf8');

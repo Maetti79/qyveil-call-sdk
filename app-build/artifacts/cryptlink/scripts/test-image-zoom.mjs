@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { mkdtemp, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const React = require('react'), { act, create } = require('react-test-renderer');
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -11,14 +12,14 @@ const dir = await mkdtemp(path.join(tmpdir(), 'qyveil-zoom-'));
 let tree;
 try {
   const outfile = path.join(dir, 'zoom.cjs');
-  await build({ entryPoints: ['artifacts/cryptlink/components/ImageMagnifier.tsx'], bundle: true, platform: 'node', format: 'cjs', outfile,
+  await build({ entryPoints: [fileURLToPath(new URL('../components/ImageMagnifier.tsx', import.meta.url))], bundle: true, platform: 'node', format: 'cjs', outfile,
     plugins: [{ name: 'platform', setup(b) {
       b.onResolve({ filter: /.*/ }, a => {
         if (a.path === 'react' || a.path.startsWith('react/')) return { path: require.resolve(a.path), external: true };
         if (['react-native', '@expo/vector-icons'].includes(a.path)) return { path: a.path, namespace: 'mock' };
       });
       b.onLoad({ filter: /.*/, namespace: 'mock' }, a => ({ contents: a.path === 'react-native'
-        ? "export const Modal='Modal',View='View',Pressable='Pressable',Text='Text';" : "export const Feather='Icon';" }));
+        ? "export const Modal='Modal',View='View',Pressable='Pressable',Text='Text',Platform={OS:'web',select:x=>x.web??x.default};" : "export const Feather='Icon';" }));
     } }] });
   const { BrowserImageZoom } = require(outfile);
   let closed = 0;
@@ -40,7 +41,7 @@ try {
   await act(async () => tree.root.findAllByType('Pressable')[2].props.onPress());
   assert.equal(tree.root.findByType('Text').props.children, 'Close');
   assert.equal(closed, 1);
-  const native = await readFile('artifacts/cryptlink/modules/cryptlink-guard/ios/CryptLinkPrivacyView.swift', 'utf8');
+  const native = await readFile(new URL('../modules/cryptlink-guard/ios/CryptLinkPrivacyView.swift', import.meta.url), 'utf8');
   assert.match(native, /func conceal\(\) \{[^}]*imageZoom\?\.revoke\(\); imageZoom = nil/);
   assert.match(native, /func zoomImage[\s\S]*?checkDeadline\(\)[\s\S]*?PrivacySession.safe/);
   assert.match(native, /picture\.image = image; picture\.isHidden = false; content\.text = nil\s*magnifyButton\.isHidden = false/,
@@ -54,7 +55,7 @@ try {
   assert.match(native, /func conceal\(\)[\s\S]*?magnifyButton\.isHidden = true/, 'hide magnifier with protected content');
   assert.match(native, /@objc private func magnifyImage\(\)[\s\S]*?zoomImage\(closeLabel: zoomCloseLabel\)/,
     'native button uses the same deadline-checked zoom entry point');
-  const reader = await readFile('artifacts/cryptlink/components/BrowserLabReader.tsx', 'utf8');
+  const reader = await readFile(new URL('../components/BrowserLabReader.tsx', import.meta.url), 'utf8');
   assert.match(reader, /testID="message-image-open"[\s\S]*?event\.stopPropagation\(\); openImageZoom\(\)/);
   assert.match(reader, /<MagnifyButton english=\{english\} onPress=\{openImageZoom\}/,
     'browser image tap and magnifier use exactly the same guarded action');

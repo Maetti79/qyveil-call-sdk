@@ -92,6 +92,7 @@ export async function testServerReuseRecovery({ compile, flush, advance, deferre
     async function service(name) {
       const ref = `globalThis.__transportServerReuse.${name}`;
       return (await compile('../lib/transport/service.ts', {
+        './background': 'export const setScheduledReminder=async()=>{},removeScheduledReminder=async()=>{};',
         '../image-attachments/store': 'export const imageTransferPacket = async(c,m,p)=>p;',
         'expo-crypto': 'export const getRandomBytes = n => new Uint8Array(n).fill(1);',
         'expo/fetch': 'export const fetch = globalThis.fetch;',
@@ -99,11 +100,12 @@ export async function testServerReuseRecovery({ compile, flush, advance, deferre
           export const transportAvailable = true;
           export const loadTransportState = async () => JSON.stringify(${ref}.state);
           export const saveTransportState = async () => {};`,
-        './client': `export const TransportClient = ${ref}.Client;`,
+        './client': `export const TransportClient = ${ref}.Client; export class TransportClientError extends Error {}`,
         '../ratchet-lab': `export const labRequest = ${ref}.engine;`,
         './inbox': 'export const grantTransportInbox=async()=>{}; export const revokeTransportInbox=async()=>{}; export const clearCiphertext=async()=>{}; export const receiveTransportCiphertext=async()=>{};',
         './rtc': `export const createPeer = ${ref}.createPeer;`,
         './peer-session': `export const peerSession = ${ref}.peerSession;`,
+        './online-renewal': 'export const onlineRenewal=async()=>undefined; export const renewalNeedsConnection=async()=>false;',
         './inbox-events': 'export const notifyCiphertextQueued=()=>{};',
       })).transportService;
     }
@@ -112,11 +114,17 @@ export async function testServerReuseRecovery({ compile, flush, advance, deferre
     // alone cannot complete PostgreSQL round trips.
     async function until(predicate) {
       for (let i = 0; i < 300; i++) { await ioDelay(1); await flush(); if (predicate()) return; }
-      assert.fail('PostgreSQL/service work did not settle');
+      assert.fail(`PostgreSQL/service work did not settle: ${JSON.stringify({
+        setups: setups.map(p => ({ owner: p.owner === a ? 'sender' : 'receiver', session: p.session.id })),
+        cancellations: cancellations.slice(-8), sent, now: getNow(),
+      })}`);
     }
     async function poll() {
+      // Known-session recovery runs on the existing worker cadence, not the
+      // five-minute discovery cadence (which has a separate regression test).
       await advance(4000); await ioDelay(20); await flush();
     }
+    sender.notePull(true); receiver.notePull(true);
     releases.push(sender.start()); releases.push(receiver.start());
     await until(() => setups.length === 2);
     assert(setups.every(p => p.session.id === first.id));
@@ -132,6 +140,10 @@ export async function testServerReuseRecovery({ compile, flush, advance, deferre
     // Network recovers. The receiver has no outgoing queue, but still cancels
     // its retired session; sender subsequently gets a genuinely fresh ID.
     offlineCancel = false;
+    await store.update(a, first.id, 'cancel');
+    await store.update(b, first.id, 'cancel');
+    await assert.rejects(() => store.authorise(a, first.id), 'cancelled sessions cannot be used again');
+    await assert.rejects(() => store.update('c'.repeat(64), first.id, 'cancel'), 'a third party cannot cancel a session');
     staleCreate = true; // an old in-flight create response must also be refused
     for (let i = 0; i < 6 && setups.length < 4; i++) await poll();
     await until(() => setups.length === 4);
@@ -158,6 +170,10 @@ export async function testServerReuseRecovery({ compile, flush, advance, deferre
     receipt.resolve();
     await until(() => sent.includes('stored'));
     assert.equal(sent.filter(s => s === 'stored').length, 1);
+    await store.update(a, third, 'complete');
+    await store.update(b, third, 'cancel');
+    assert.equal((await pool.query('SELECT state FROM qyveil_transport.sessions WHERE id=$1', [third])).rows[0].state,
+      'complete', 'a late cancellation must not downgrade a completed session');
     console.log('PASS: real TransportStore/PostgreSQL create-or-reuse; two independently polling services; offline cancellation, stale create rejection, server cancellation and expiry fallback before one confirmed delivery.');
   } finally {
     releases.forEach(release => release());

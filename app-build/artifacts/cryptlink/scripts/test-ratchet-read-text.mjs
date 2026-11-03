@@ -29,6 +29,6 @@ for (const english of [true, false]) {
 }
 for (const file of ['components/LabReader.tsx','components/BrowserLabReader.tsx']) {
   const source = await readFile(new URL(file,root),'utf8');
-  assert.ok(source.includes('ratchetReadText(payload, english)'), `${file} must handle renewal notices`);
+  assert.ok(source.includes('ratchetReadDetails(payload, english)'), `${file} must use the shared metadata formatter`);
 }
-console.log('PASS: both readers format renewal notices without sender metadata, acknowledgements and normal messages; invalid results fail closed.');
+console.log('PASS: shared formatter handles renewal notices, acknowledgements and normal messages; both readers use shared metadata formatting; invalid results fail closed.');

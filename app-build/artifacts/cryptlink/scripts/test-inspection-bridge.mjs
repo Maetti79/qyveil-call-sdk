@@ -4,6 +4,7 @@ const state = globalThis.__inspectionBridge = { supported: false, browser: false
   protection_version: 1, one_time: true, password_protected: true, tap_required: true,
 } };
 const stubs = {
+  './capture-preferences': `export const capturePreferences={protectedReadsAllowed:()=>true};`,
   'react-native': `export const Platform={OS:'ios'};`,
   'expo': `const s=globalThis.__inspectionBridge;export const requireOptionalNativeModule=()=>({
     ratchetVersion:()=>3,messageProtectionInspectionVersion:()=>s.supported?1:0,

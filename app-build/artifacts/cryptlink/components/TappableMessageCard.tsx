@@ -6,9 +6,10 @@ import { AppText, Card, type Tone } from '@/components/ui';
 
 export type MessageActions = ReactNode | ((info: ReactNode) => ReactNode);
 const ActionMenu = createContext<(() => void) | null>(null);
-export function TappableMessageCard({ receipt, visible, busy, english, tone, onToggle, children, actions, onInfo, infoVisible, onCopy, transferActions, exportAction }: {
+export function TappableMessageCard({ receipt, visible, busy, english, tone, onToggle, children, actions, onInfo, infoVisible, onCopy, transferActions, exportAction, interactiveContent = false }: {
   receipt: string; visible: boolean; busy: boolean; english: boolean; tone?: Tone;
   onToggle: () => void; children: ReactNode; actions?: MessageActions; onInfo?: () => void; infoVisible?: boolean; onCopy?: () => void; transferActions?: ReactNode; exportAction?: ReactNode;
+  interactiveContent?: boolean;
 }) {
   const c = useColors();
   const [menu, setMenu] = useState(false);
@@ -67,8 +68,9 @@ export function TappableMessageCard({ receipt, visible, busy, english, tone, onT
   return <View {...pan.panHandlers}>
     <Animated.View testID="message-reader-drag" style={{ transform: [{ translateX: dragX }] }}>
     <Pressable testID="message-reader-card" accessible={false} focusable={false}
-    disabled={busy} onPress={toggle} onLongPress={openMenu} style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
-    <Card tone={tone} style={{ paddingTop: 5, paddingBottom: visible ? 14 : 5, paddingHorizontal: 20, gap: visible ? 4 : 12 }}>
+    disabled={busy} onPress={interactiveContent ? undefined : toggle} onLongPress={interactiveContent ? undefined : openMenu}
+    style={({ pressed }) => ({ opacity: pressed && !interactiveContent ? 0.8 : 1 })}>
+    <Card tone={tone ?? 'send'} style={{ paddingTop: 5, paddingBottom: visible ? 14 : 5, paddingHorizontal: 20, gap: visible ? 4 : 12 }}>
       {/* Keep the native plaintext accessible independently, without copying it
           into a JavaScript accessibility label or grouping it into a button. */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -98,7 +100,7 @@ export function TappableMessageCard({ receipt, visible, busy, english, tone, onT
     <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, backgroundColor: c.background + 'DD' }}>
       <Pressable testID="message-actions-backdrop" accessibilityLabel={english ? 'Close menu' : 'Menü schließen'}
         onPress={() => setMenu(false)} style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }} />
-      <View accessibilityViewIsModal testID="message-actions-menu" style={{ width: '100%', maxWidth: 380, maxHeight: '90%', backgroundColor: c.card, borderWidth: 1, borderColor: c.border, borderRadius: 20, padding: 16, gap: 8 }}>
+      <View accessibilityViewIsModal testID="message-actions-menu" style={{ width: '100%', maxWidth: 380, maxHeight: '90%', backgroundColor: c.card, borderWidth: 1, borderColor: c.border, borderRadius: 18, padding: 18, gap: 10 }}>
         <AppText literal variant="label">{english ? 'Message actions' : 'Nachrichtenaktionen'}</AppText>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }}>
         {transferActions}
@@ -110,7 +112,7 @@ export function TappableMessageCard({ receipt, visible, busy, english, tone, onT
         </ActionMenu.Provider>
         </> : <AppText literal variant="small">{english ? 'Open the message for information, plaintext copy and delete actions.' : 'Nachricht öffnen für Informationen, Klartext kopieren und Löschen.'}</AppText>}
         </ScrollView>
-        <Pressable testID="message-actions-close" accessibilityRole="button" onPress={() => setMenu(false)} style={{ minHeight: 44, justifyContent: 'center', alignItems: 'center' }}>
+        <Pressable testID="message-actions-close" accessibilityRole="button" onPress={() => setMenu(false)} style={{ minHeight: 48, justifyContent: 'center', alignItems: 'center', borderRadius: 14, backgroundColor: c.secondary }}>
           <AppText literal>{english ? 'Close' : 'Schließen'}</AppText>
         </Pressable>
       </View>

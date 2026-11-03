@@ -1,3 +1,20 @@
+#[test]
+fn old_digest_buffer_keeps_cursor_valid_after_compression_panic() {
+    use block_buffer::{EagerBuffer, generic_array::typenum::U4};
+    let mut buffer = EagerBuffer::<U4>::new(&[1, 2]);
+    let failed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        buffer.digest_blocks(&[3, 0xff], |_| panic!("compression failure fixture"));
+    }));
+    assert!(failed.is_err());
+    // 0.10 has a separate cursor, unlike the inline-cursor advisory's PoC.
+    assert_eq!(buffer.get_pos(), 2);
+    buffer.reset();
+    let mut seen = Vec::new();
+    buffer.digest_blocks(&[4, 5, 6, 7], |blocks| seen.extend_from_slice(&blocks[0]));
+    assert_eq!(seen, [4, 5, 6, 7]);
+    assert_eq!(buffer.get_pos(), 0);
+}
+
 use super::*;
 #[path = "pq_padding_tests.rs"]
 mod padding;
@@ -7,6 +24,10 @@ mod release_review;
 mod transport;
 #[path = "pq_inspection_tests.rs"]
 mod inspection;
+#[path = "pq_file_tests.rs"]
+mod files;
+#[path = "pq_renewal_tests.rs"]
+mod renewal_tracking;
 fn run(s: &mut String, r: Value) -> Value {
     let (next, out) = request(s, &r.to_string()).unwrap(); *s = next;
     serde_json::from_str(&out).unwrap()

@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Keyboard, Modal, Platform, Pressable, RefreshControl, Share, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, AppState, Image, Keyboard, Modal, Platform, Pressable, RefreshControl, Share, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Feather } from '@expo/vector-icons';
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import * as Crypto from 'expo-crypto';
 import { TextInput } from '@/components/LocalizedTextInput';
 import { KeyboardAwareScrollViewCompat as ScrollView } from '@/components/KeyboardAwareScrollViewCompat';
@@ -13,10 +13,13 @@ import { MessageCardIcon } from '@/components/TappableMessageCard';
 import { ConversationDock } from '@/components/ConversationDock';
 import { chronologicalMessageIds, shortMessageTime } from '@/lib/message-time';
 import { contactInitials } from '@/lib/contact-initials';
+import { loadContactAvatar, removeContactAvatar, saveContactAvatar } from '@/lib/contact-avatars';
 import { watchInboxImported } from '@/lib/transport/inbox-events';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { useColors } from '@/hooks/useColors';
-import { labAvailable as previewAvailable, ratchetAvailable, labLink as makeLink, labRequest as request, messageOptionsAvailable, MAX_LAB_LINK, type LabPeer } from '@/lib/ratchet-lab';
+import { labAvailable as previewAvailable, ratchetAvailable, labLink as makeLink, labRequest as request, messageOptionsAvailable, MAX_LAB_LINK, isPersonalNotes, PERSONAL_NOTES_LIMIT, type LabPeer } from '@/lib/ratchet-lab';
+import { isUnreadMessage, unreadMessageCount, unreadDescription } from '@/lib/unread-messages';
+import { UnreadIndicator } from './UnreadIndicator';
 import { acceptScannedPairing } from '@/lib/qr-pairing';
 import { hideRead } from '@/lib/reading';
 import { NearbyPairingWizard } from '@/components/NearbyPairingWizard';
@@ -29,7 +32,12 @@ import { useAppLock } from '@/providers/AppLockProvider';
 import { useConversationTabs } from '@/providers/ConversationTabsProvider';
 import { browserFailureReason } from '@/lib/browser-ratchet';
 import { MessageOptionsModal } from '@/components/MessageOptionsModal';
+import { ScheduledMessageStatus } from '@/components/ScheduledMessageStatus';
+import { useScheduledMessages } from '@/hooks/useScheduledMessages';
+import { scheduledRemindersAvailable } from '@/lib/transport/background';
 import { LocationAttachment } from '@/components/LocationAttachment';
+import { AutoGrowInput, COMPOSER_CONTROL_HEIGHT, COMPOSER_ROW_GAP } from '@/components/AutoGrowInput';
+import { ComposerAttachment } from '@/components/ComposerAttachment';
 import { pickImage } from '@/lib/image-attachments/picker';
 import { pickFile, type PickedFile } from '@/lib/file-attachments/picker';
 import { prepareFile } from '@/lib/file-attachments/message';
@@ -41,15 +49,36 @@ import { NO_OPTIONS, optionsActive, optionsKey, sendFields, type MessageOptions 
 import { PushMessageAction, PushTransportPanel, usePushTransport, pushFailure } from '@/components/PushTransportPanel';
 import { MessageTransferActions } from '@/components/MessageTransferActions';
 import { liveCalls } from '@/lib/live-calls/controller';
+import { securityProfiles, useSecurityProfile } from '@/lib/security-profile';
 import { transportService } from '@/lib/transport/service';
+import { clearContactMessages } from '@/lib/clear-contact-messages';
+import { ClearContactMessagesAction } from '@/components/ClearContactMessagesAction';
+import { pairingPreferences } from '@/lib/pairing-preferences';
+import { RequestPaymentModal } from '@/components/wallet/RequestPaymentModal';
+import { useChatPaymentSender } from '@/components/wallet/chat-payment-draft';
+import { parseChatPayment } from '@/lib/wallet/chat-payment';
+import { walletNetwork } from '@/lib/wallet/stellar';
+import { useNativeChatScope } from '@/lib/wallet/chat-wallet';
+import { useWalletAvailability } from '@/hooks/useWalletAvailability';
+import { MessageSearchControls } from '@/components/MessageSearchControls';
+import { cleanMessageSearch, EMPTY_MESSAGE_SEARCH, matchesMessageSearch, messageSearchActive,
+  type MessageSearchFilter, type SearchableMessage } from '@/lib/message-search';
 
 type Remove = { operation: 'Retire' | 'DeleteMessage'; id?: string; message?: string };
-type Step = 'gate' | 'home' | 'add' | 'join' | 'nearby' | 'show' | 'reply' | 'old' | 'chat' | 'manage';
+type Step = 'gate' | 'home' | 'add' | 'qr' | 'join' | 'nearby' | 'show' | 'reply' | 'old' | 'chat' | 'manage';
 
 export function RatchetScreen({ production, home = false }: { production: boolean; home?: boolean }) {
+  const remoteRouter = useRouter();
   const { language } = useLanguage(); const en = language === 'en'; const c = useColors();
   const { settings } = useVault();
-  const methods = transferPreferences(settings.transfers);
+  const profile = useSecurityProfile();
+  const rawMethods = transferPreferences(settings.transfers);
+  const methods = { ...rawMethods,
+    audio: profile.rules.audioEncoding && rawMethods.audio };
+  const rawPairing = pairingPreferences(settings.pairing);
+  const pairing = { ...rawPairing, qr: profile.profile === 'paranoid' || rawPairing.qr };
+  const messageMethods = { ...methods, qr: profile.rules.messageQr && methods.qr };
+  useEffect(() => { transportService.notePull(methods.pull); }, [methods.pull]);
   const [pairingTransport, setPairingTransport] = useState<'local'|'audio'>('local');
   const appLock = useAppLock();
   const isBrowser = Platform.OS === 'web';
@@ -64,33 +93,64 @@ export function RatchetScreen({ production, home = false }: { production: boolea
   const [peers, setPeers] = useState<LabPeer[]>([]);
   const [selected, setSelected] = useState('');
   const peer = peers.find(p => p.id === selected);
-  const [view, setView] = useState<'home' | 'add' | 'join' | 'nearby'>('home');
+  // Derived from the selected peer only: never a stale global flag.
+  const notes = isPersonalNotes(peer);
+  const contacts = peers.filter(p => !isPersonalNotes(p));
+  const notesRoom = production ? peers.find(p => isPersonalNotes(p)) : undefined;
+  const notesCount = peer && notes ? new Set([...peer.pending, ...peer.archives]).size : 0;
+  const notesFull = notes && notesCount >= PERSONAL_NOTES_LIMIT;
+  const [view, setView] = useState<'home' | 'add' | 'qr' | 'join' | 'nearby'>('home');
   const [done, setDone] = useState<string[]>([]);
   const [again, setAgain] = useState(false);
   const [managing, setManaging] = useState(false);
+  const [messageSearch, setMessageSearch] = useState<MessageSearchFilter>(EMPTY_MESSAGE_SEARCH);
+  const [searchEntries, setSearchEntries] = useState<Record<string, SearchableMessage>>({});
+  const searchContact = useRef(selected);
+  searchContact.current = selected;
+  const clearSearch = useCallback(() => {
+    setMessageSearch(EMPTY_MESSAGE_SEARCH);
+    setSearchEntries({});
+  }, []);
+  useEffect(() => { clearSearch(); }, [selected, clearSearch]);
+  useEffect(() => { if (!appLock.unlocked) clearSearch(); }, [appLock.unlocked, clearSearch]);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', state => { if (state !== 'active') clearSearch(); });
+    return () => sub.remove();
+  }, [clearSearch]);
+  useFocusEffect(useCallback(() => () => clearSearch(), [clearSearch]));
   const [oldLink, setOldLink] = useState(false);
   const [input, setInput] = useState('');
   const [text, setText] = useState('');
   const [image, setImage] = useState<({ base64: string; width: number; height: number; name?: never } | ((PickedFile | PickedVoice) & { width?: never; height?: never })) | null>(null);
   const [voiceOpen, setVoiceOpen] = useState(false);
-  const voiceDraft = useRef<PickedVoice | null>(null);
   const imagePick = useRef(0);
   const unlockedNow = useRef(appLock.unlocked);
   unlockedNow.current = appLock.unlocked;
   useEffect(() => {
-    if (!appLock.unlocked) { setImage(null); setVoiceOpen(false); voiceDraft.current = null; imagePick.current++; }
+    if (!appLock.unlocked) { setImage(null); setVoiceOpen(false); imagePick.current++; }
   }, [appLock.unlocked]);
   useEffect(() => {
-    setImage(null); setVoiceOpen(false); voiceDraft.current = null; imagePick.current++;
+    setImage(null); setVoiceOpen(false); imagePick.current++;
     return () => { imagePick.current++; };
   }, [selected]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', state => {
-      if (state === 'background') { setImage(null); voiceDraft.current = null; imagePick.current++; }
+      if (state === 'background') { setImage(null); imagePick.current++; }
     });
     return () => sub.remove();
   }, []);
   const [name, setName] = useState('');
+  const [avatars, setAvatars] = useState<Record<string, string>>({});
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const [avatarError, setAvatarError] = useState(false);
+  useEffect(() => {
+    if (!production || !appLock.unlocked) { setAvatars({}); return; }
+    let alive = true;
+    Promise.all(contacts.map(async contact => [contact.id, await loadContactAvatar(contact.id)] as const))
+      .then(rows => { if (alive) setAvatars(Object.fromEntries(rows.filter((row): row is readonly [string, string] => !!row[1]))); })
+      .catch(() => { if (alive) setAvatarError(true); });
+    return () => { alive = false; };
+  }, [production, appLock.unlocked, peers]);
   const [renewalOutput, setRenewalOutput] = useState('');
   const [mode, setMode] = useState<'send' | 'receive' | null>(null);
   const [visibleMessage, setVisibleMessage] = useState<string | null>(null);
@@ -108,8 +168,19 @@ export function RatchetScreen({ production, home = false }: { production: boolea
   useEffect(() => { probeEpoch.current++; if (!appLock.unlocked) { setManaging(false); setRemove(null); } }, [appLock.unlocked]);
   useFocusEffect(useCallback(() => () => { probeEpoch.current++; }, []));
   const busy = !!busyKey;
-  const pushOn = methods.push && production && !!peer?.confirmed;
-  const push = usePushTransport({ production: production && methods.push, unlocked: appLock.unlocked, contactId: pushOn ? peer?.id : undefined });
+  const [requestOpen, setRequestOpen] = useState(false);
+  const selectedNow = useRef(selected); selectedNow.current = selected;
+  const walletEligible = useWalletAvailability();
+  const walletChat = walletEligible && settings.stellarWallet === true;
+  const chatNetwork = (() => { try { return walletNetwork(settings.walletNetwork); } catch { return 'testnet' as const; } })();
+  useNativeChatScope(notes ? null : selected || null, chatNetwork, walletChat);
+  const paymentContextNow = useRef({ network: chatNetwork, enabled: walletChat });
+  paymentContextNow.current = { network: chatNetwork, enabled: walletChat };
+  useChatPaymentSender(notes ? null : selected || null, sendPaymentMessage);
+  useEffect(() => { setRequestOpen(false); }, [selected]);
+  const pushOn = (methods.push || methods.pull) && production && !!peer?.confirmed && !notes;
+  const push = usePushTransport({ production: production && (methods.push || methods.pull), unlocked: appLock.unlocked, contactId: (pushOn || (methods.pull && !notes)) ? peer?.id : undefined });
+  const scheduled = useScheduledMessages(notes ? undefined : peer?.id, appLock.unlocked, production);
   const browserFailed = Platform.OS === 'web' && !!browserFailureReason();
   const active = useRef(true);
   const working = useRef(false);
@@ -151,7 +222,7 @@ export function RatchetScreen({ production, home = false }: { production: boolea
     void request<{ connections: LabPeer[] }>({ operation: 'List' }, production).then(v => {
       if (stale()) { setProbe('idle'); return; }
       setPeers(v.connections);
-      if (v.connections.length) { setAccepted(true); setProbe('idle'); } else setProbe('empty');
+      if (v.connections.some(p => !isPersonalNotes(p))) { setAccepted(true); setProbe('idle'); } else setProbe('empty');
     }).catch(() => { setProbe(stale() ? 'idle' : 'failed'); }).finally(() => { working.current = false; });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accepted, available, appLock.unlocked, probe, busyKey, production]));
@@ -176,7 +247,7 @@ export function RatchetScreen({ production, home = false }: { production: boolea
     try {
       const { info } = readLink(value, production, t);
       if (info.kind === 'offer' || info.kind === 'answer') { setOldLink(true); return; }
-      const match = peers.find(p => p.id === info.connection && p.confirmed);
+      const match = peers.find(p => p.id === info.connection && p.confirmed && !isPersonalNotes(p));
       if (info.kind === 'message' && match) {
         if (match.id !== selected) choose(match); else hideRead();
         setManaging(false); setRemove(null);
@@ -207,27 +278,30 @@ export function RatchetScreen({ production, home = false }: { production: boolea
     }
   }
   function choose(p: LabPeer) {
-    Keyboard.dismiss(); setMode(null);
+    Keyboard.dismiss(); setMode(null); clearSearch();
     hideRead(); setName(p.name ?? ''); setSelected(p.id); setManaging(false); setText(''); setOpts(NO_OPTIONS); setOptsOpen(false); setAgain(false);
     setRenewalOutput(''); setInput(''); setRemove(null); draft.current = null; setOps({});
   }
   function overview() {
+    clearSearch();
     hideRead(); setSelected(''); setManaging(false); setView('home'); setInput(''); setText(''); setRenewalOutput(''); setRemove(null); draft.current = null; setOps({});
   }
 
   // ---- step from real saved state ----
   let step: Step = !accepted ? 'gate' : view;
-  if (accepted && peer) {
+  if (accepted && peer && notes) {
+    step = managing ? 'manage' : 'chat';
+  } else if (accepted && peer) {
     const quiet = !peer.pending.length && !peer.archives.length && !peer.outbox.length;
     step = peer.confirmed ? (peer.role === 'answer' && quiet && !done.includes(peer.id) ? 'reply' : 'chat')
       : peer.role === 'offer' && !peer.code ? 'show' : 'old';
     if (step === 'chat' && managing && !again) step = 'manage';
   }
-  const label = (p: LabPeer) => p.name || `${t('Kontakt', 'Contact')} ${p.id.slice(0, 4).toUpperCase()}`;
-  const status = (p: LabPeer) => p.confirmed ? t('Bereit', 'Ready')
+  const label = (p: LabPeer) => isPersonalNotes(p) ? t('Persönliche Notizen', 'Personal notes') : p.name || `${t('Kontakt', 'Contact')} ${p.id.slice(0, 4).toUpperCase()}`;
+  const status = (p: LabPeer) => isPersonalNotes(p) ? t(`${new Set([...p.pending, ...p.archives]).size} von 100 · nur auf diesem Gerät`, `${new Set([...p.pending, ...p.archives]).size} of 100 · this device only`) : p.confirmed ? t('Bereit', 'Ready')
     : p.role === 'offer' && !p.code ? t('Wartet auf deinen Scan', 'Waiting for your scan') : t('Bitte neu hinzufügen', 'Please add again');
   let peerLink = '';
-  try { if (peer) peerLink = labLink(peer.bundle); } catch { peerLink = ''; }
+  try { if (peer && !notes) peerLink = labLink(peer.bundle); } catch { peerLink = ''; }
 
   // ---- contact codes: only from the camera callback ----
   const notContact = t('Das ist kein Qyveil-Code. Den Code scannen, den Qyveil auf dem Telefon der anderen Person zeigt.', 'That is not a Qyveil code. Scan the code Qyveil shows on the other person’s phone.');
@@ -242,7 +316,7 @@ export function RatchetScreen({ production, home = false }: { production: boolea
       ? t('Das ist dein eigener Code. Scanne den Code auf dem Telefon der anderen Person.', 'That is your own code. Scan the code on the other person’s phone.')
       : t('Die andere Person soll zuerst deinen Code scannen. Danach zeigt sie den Code, den du hier scannst.', 'They need to scan your code first. Then they show the code you scan here.'));
     if (kind === 'answer' && info.connection !== id) throw new Hint(t('Dieser Code gehört zu einer anderen Einladung. Die andere Person soll deinen aktuellen Code neu scannen.', 'This code belongs to a different invite. Ask them to scan your current code again.'));
-    if (kind === 'offer' && peers.some(p => p.id === info.connection)) throw new Hint(t('Diese Person ist schon in deiner Liste. In der Übersicht öffnen.', 'This person is already in your list. Open them from the overview.'));
+    if (kind === 'offer' && contacts.some(p => p.id === info.connection)) throw new Hint(t('Diese Person ist schon in deiner Liste. In der Übersicht öffnen.', 'This person is already in your list. Open them from the overview.'));
     return raw;
   }
   const scanTheirs = async (data: string) => {
@@ -267,7 +341,7 @@ export function RatchetScreen({ production, home = false }: { production: boolea
     const p = await labRequest<LabPeer>({ operation: 'Offer' }); choose(p);
   }, t('Dein Code konnte nicht erstellt werden. Bei 8 Kontakten zuerst einen entfernen, sonst erneut versuchen.', 'Your code could not be created. With 8 contacts, remove one first; otherwise try again.'));
 
-  const nearbyOk = methods.local && production && !isBrowser && nearbyPairingAvailable;
+  const nearbyOk = pairing.local && production && !isBrowser && nearbyPairingAvailable;
   async function nearbyGuard<T>(work: () => Promise<T>): Promise<T> {
     if (working.current) throw new Hint(t('Einen Moment – vorherige Aktion läuft noch.', 'One moment – the previous action is still running.'));
     if (!(pairingTransport==='audio'?methods.audio:nearbyOk) || !available || !unlockedRef.current || !active.current) throw new Hint(t('Gerade nicht möglich. Qyveil entsperren und im Vordergrund lassen.', 'Not possible right now. Unlock Qyveil and keep it in the foreground.'));
@@ -292,16 +366,19 @@ export function RatchetScreen({ production, home = false }: { production: boolea
       : { operation: 'UpdateKeys', id: p.id, operation_id: renewal.current[p.id] });
     setRenewalOutput(labLink(result.packet));
     delete renewal.current[p.id];
-    return t('Paket unten teilen. Die andere Person öffnet es mit „Lesen“ und teilt die Bestätigung zurück. Diese hier öffnen. Nur eine Person startet; bei gleichzeitigem Start neu koppeln.', 'Share the packet below. The other person opens it with “Read” and shares the confirmation back. Open it here. Only one person starts; if both start simultaneously, pair again.');
+    return t('Paket per Push → P2P oder Teilen senden. Die andere Person öffnet es und sendet die Bestätigung auf demselben Weg zurück. Diese hier öffnen. Nur eine Person startet.',
+      'Send the packet via Push → P2P or Share. The other person opens it and returns the confirmation the same way. Open it here. Only one person starts.');
   }, t('Erneuerung nicht möglich. Erst offene Nachrichten lesen und die vorige Erneuerung abschließen. Bei widersprüchlichen Erneuerungen direkt neu koppeln; keine Daten wurden zurückgesetzt.', 'Cannot renew. Read pending messages and finish the previous renewal first. If renewals conflict, pair directly again; no data was reset.'));
   const send = (p: LabPeer, attachment = image) => run('send', t('Wird vorbereitet …', 'Preparing …'), async () => {
+    if (attachment && !securityProfiles.rules().media) throw new Hint(t('Dieses Profil erlaubt nur Textnachrichten.', 'This profile allows text messages only.'));
     if (optionsActive(opts) && !messageOptionsAvailable) throw new Hint(t('Neuer iPhone-Build erforderlich für Nachrichtenoptionen. Nichts wurde gesendet.', 'New iPhone build required for message options. Nothing was sent.'));
     if (!draft.current) {
       const message = Crypto.randomUUID().replaceAll('-', '');
       let body = text;
       if (attachment) {
         const epoch = imagePick.current;
-        const binding = await labRequest<{ own: string; peer: string }>({ operation: 'TransportExport', id: p.id });
+        // Notes bind attachments via NotesBinding; TransportExport is never called for the notes room.
+        const binding = await labRequest<{ own: string; peer: string }>({ operation: isPersonalNotes(p) ? 'NotesBinding' : 'TransportExport', id: p.id });
         const bytes = base64.decode(attachment.base64);
         try {
           const bound = { connection: p.id, message, sender: binding.own, recipient: binding.peer };
@@ -316,12 +393,27 @@ export function RatchetScreen({ production, home = false }: { production: boolea
       draft.current = { operation: 'Send', id: p.id, operation_id: message, text: body, created_at: Date.now(),
         reply_to: null, ...(messageOptionsAvailable ? sendFields(opts) : {}), opts_key: optionsKey(opts) };
     }
+    if (attachment && !securityProfiles.rules().media) throw new Hint(t('Dieses Profil erlaubt nur Textnachrichten.', 'This profile allows text messages only.'));
     const operation = draft.current;
     const { opts_key: _k, ...wire } = operation;
-    await labRequest<{ packet: string }>(wire);
+    const sendAt = opts.sendAt;
+    if (isPersonalNotes(p)) {
+      if (sendAt !== undefined) throw new Hint(t('Notizen können nicht geplant werden.', 'Notes cannot be scheduled.'));
+      if (new Set([...p.pending, ...p.archives]).size >= PERSONAL_NOTES_LIMIT) throw new Hint(t('Notizen voll (100). Zuerst Notizen löschen.', 'Notes full (100). Delete notes first.'));
+    }
+    if (sendAt !== undefined) {
+      if (!methods.push || !pushOn || !scheduledRemindersAvailable) throw new Hint(t('Später senden ist nur mit Push → P2P verfügbar. Neuer iPhone-Build für Erinnerungen erforderlich.', 'Send later requires Push → P2P and an iPhone build with reminders.'));
+      const result = await transportService.schedule(p.id, String(operation.operation_id), sendAt,
+        () => labRequest<{ packet: string }>(wire), en);
+      if (!result.reminder) setOp(`msg:${operation.operation_id}`, { state: 'error',
+        text: t('Nachricht vorgemerkt. Erinnerung nicht eingerichtet – Mitteilungen prüfen und unten erneut versuchen.',
+          'Message scheduled. Reminder not set—check notifications and retry below.') });
+    } else {
+      await labRequest<{ packet: string }>(wire);
+    }
     setText(''); setImage(null); setOpts(NO_OPTIONS); draft.current = null;
     // Encryption is already committed. A transport failure must never retry Send.
-    if (pushOn) {
+    if (pushOn && sendAt === undefined) {
       const message = String(operation.operation_id);
       try {
         await transportService.send(p.id, message);
@@ -332,7 +424,40 @@ export function RatchetScreen({ production, home = false }: { production: boolea
           'Automatic Push did not start. Message saved; retry below or choose another transfer method.')));
       }
     }
+    if (sendAt !== undefined) return t('Nachricht für später vorgemerkt.', 'Message scheduled for later.');
   }, t('Senden hat nicht geklappt. Dein Text ist noch da – erneut tippen sendet dieselbe Nachricht ohne Doppel. Zu lang? Kürzen.', 'Sending did not work. Your text is still here – tapping again sends the same message without a duplicate. Too long? Shorten it.'));
+
+  async function sendPaymentMessage(body: string) {
+    const p = peer, payment = parseChatPayment(body);
+    if (isPersonalNotes(p)) throw Error('PAYMENT_SEND_UNAVAILABLE');
+    const allowed = () => walletChat && p?.confirmed && p.can_send && selectedNow.current === p.id &&
+      paymentContextNow.current.enabled && paymentContextNow.current.network === payment?.network &&
+      active.current && unlockedNow.current && AppState.currentState === 'active';
+    if (!p || !payment || !allowed() || payment.network !== chatNetwork) throw Error('PAYMENT_SEND_UNAVAILABLE');
+    // Opaque, deterministic operation id makes an identical control-message retry
+    // idempotent, even after a remount. The random payment id protects the hash.
+    const id = (await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, `${p.id}:${p.role}:${body}`)).slice(0, 32);
+    if (!allowed()) throw Error('PAYMENT_SEND_UNAVAILABLE');
+    let committed = false;
+    await run('payment-send', t('Wird gesendet …', 'Sending …'), async () => {
+      if (!allowed()) throw Error('PAYMENT_SEND_UNAVAILABLE');
+      try { await labRequest({ operation: 'Resend', id: p.id, message: id }); }
+      catch {
+        if (!allowed()) throw Error('PAYMENT_SEND_UNAVAILABLE');
+        // Send still enforces the engine's used-id and input checks. Never
+        // regenerate an existing packet with a different creation timestamp.
+        await labRequest({ operation: 'Send', id: p.id, operation_id: id, text: body, created_at: Date.now(),
+          reply_to: null, ...(messageOptionsAvailable ? sendFields(NO_OPTIONS) : {}) });
+      }
+      committed = true;
+      // Never call Send again because the delivery path failed after encryption.
+      if (pushOn) {
+        try { await transportService.send(p.id, id); push.reload(); }
+        catch (error) { setOp(`msg:${id}`, pushFailure(error, t, t('Gespeichert. Übertragung erneut starten.', 'Saved. Retry delivery.'))); }
+      }
+    }, t('Zahlungsnachricht konnte nicht gesendet werden.', 'Payment message could not be sent.'));
+    if (!committed) throw Error('PAYMENT_SEND_FAILED');
+  }
 
   const openMsg = (p: LabPeer, value = input) => run('import', t('Nachricht wird geprüft …', 'Checking message …'), async () => {
     let parsed;
@@ -407,10 +532,10 @@ export function RatchetScreen({ production, home = false }: { production: boolea
     </AppText>}
     <AppText literal variant="small" style={{ color: c.mutedForeground }}>{t('Grenzen: 8 Kontakte, je 100 Nachrichten insgesamt (gesendet und empfangen). Bei neuen Nachrichten werden die ältesten automatisch gelöscht. Gelöschte Nachrichten sind nicht wiederherstellbar.', 'Limits: 8 contacts, 100 messages per contact (sent and received combined). New messages automatically replace the oldest. Deleted messages cannot be recovered.')}</AppText>
   </>;
-  const back = (onPress: () => void) =>
-    <Pressable testID="pair-back" accessibilityRole="button" accessibilityLabel={t('Zurück zu den Kontakten', 'Back to contacts')} onPress={onPress} disabled={busy} hitSlop={8} style={st.back}>
+  const back = (onPress: () => void, caption = t('Kontakte', 'Contacts')) =>
+    <Pressable testID="pair-back" accessibilityRole="button" accessibilityLabel={t('Zurück: ', 'Back: ') + caption} onPress={onPress} disabled={busy} hitSlop={8} style={st.back}>
       <Feather name="arrow-left" size={15} color={c.mutedForeground} />
-      <AppText literal variant="small" style={{ color: c.mutedForeground }}>{t('Kontakte', 'Contacts')}</AppText>
+      <AppText literal variant="small" style={{ color: c.mutedForeground }}>{caption}</AppText>
     </Pressable>;
   const direct = t('Direkt vom Bildschirm der anderen Person scannen – keine weitergeleiteten Fotos oder Screenshots.', 'Scan directly from the other person’s screen – no forwarded photos or screenshots.');
 
@@ -421,13 +546,31 @@ export function RatchetScreen({ production, home = false }: { production: boolea
     return () => setTabsHidden(false);
   }, [home, chat, setTabsHidden]));
   const contactHeader = chat || (step === 'manage' && !!peer);
+  const searchActive = messageSearchActive(messageSearch);
+  const allMessageIds = peer ? chronologicalMessageIds(peer.pending, peer.archives, peer.message_times) : [];
+  const filteredMessageIds = allMessageIds.filter(id => matchesMessageSearch(searchEntries[id], messageSearch));
+  useEffect(() => {
+    // Remove content when the durable message list is pruned or a message is deleted.
+    const live = new Set(peer ? [...peer.pending, ...peer.archives] : []);
+    setSearchEntries(current => {
+      const stale = Object.keys(current).filter(id => !live.has(id));
+      if (!stale.length) return current;
+      const next = { ...current }; for (const id of stale) delete next[id];
+      return next;
+    });
+  }, [peer]);
+  const applyMessageSearch = (value: MessageSearchFilter) => {
+    hideRead(); setVisibleMessage(null); setVisibleMessages(new Set()); setRemove(null);
+    setMessageSearch(cleanMessageSearch(value)); setManaging(false);
+  };
   const canRefresh = accepted && available && appLock.unlocked && !busy;
   const [callNote, setCallNote] = useState('');
-  const startCall = (p: LabPeer, callMode: 'audio' | 'video') => {
+  // Opens the explicit audio/video choice only; no network or native media starts here.
+  const startCall = (p: LabPeer) => {
     setCallNote('');
     if (!liveCalls.available()) { setCallNote(t('Anrufe sind in diesem Build oder mit dieser Einstellung nicht verfügbar. Es wurde kein Anruf gestartet.', 'Calls are unavailable in this build or with these settings. No call was started.')); return; }
-    void liveCalls.start(p.id, p.name || `${t('Kontakt', 'Contact')} ${p.id.slice(0, 4).toUpperCase()}`, callMode)
-      .catch(() => setCallNote(t('Anruf nicht gestartet. In den Einstellungen Push und diese Anrufart aktivieren.', 'Call not started. Enable Push and this call type in Settings.')));
+    try { liveCalls.choose(p.id, p.name || `${t('Kontakt', 'Contact')} ${p.id.slice(0, 4).toUpperCase()}`); }
+    catch { setCallNote(t('Anruf nicht gestartet. In den Einstellungen Push und diese Anrufart aktivieren.', 'Call not started. Enable Push and this call type in Settings.')); }
   };
   const pullRefresh = () => {
     if (!canRefresh || working.current) return;
@@ -440,11 +583,11 @@ export function RatchetScreen({ production, home = false }: { production: boolea
   };
   const composer = chat && peer ? <View testID="pair-composer" style={{ gap: 12 }}>
     <View testID="pair-mode-tabs" style={{ flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: c.border }}>
-      {(['send', 'receive'] as const).map(value => {
+      {(notes ? ['send'] as const : ['send', 'receive'] as const).map(value => {
         const active = mode === value;
         const accent = value === 'send' ? c.primary : c.receive;
         const color = active ? accent : c.mutedForeground;
-        const label = value === 'send' ? t('Verschlüsseln', 'Encrypt') : t('Entschlüsseln', 'Decrypt');
+        const label = value === 'send' ? (notes ? t('Notiz schreiben', 'Write note') : t('Verschlüsseln', 'Encrypt')) : t('Entschlüsseln', 'Decrypt');
         return <Pressable key={value} testID={`mode-${value}`} accessibilityRole="tab"
           accessibilityLabel={label} accessibilityState={{ selected: active, expanded: active, disabled: busy }}
           accessibilityHint={active ? t('Erneut antippen, um den Eingabebereich einzuklappen.', 'Tap again to collapse the input panel.') : t('Antippen, um den Eingabebereich zu öffnen.', 'Tap to expand the input panel.')}
@@ -453,7 +596,7 @@ export function RatchetScreen({ production, home = false }: { production: boolea
             setMode(current => current === value ? null : value);
           }}
           style={({ pressed }) => ({
-            flex: 1, minHeight: 48, paddingHorizontal: 8, paddingVertical: 12,
+            flex: 1, minHeight: 52, paddingHorizontal: 8, paddingVertical: 12,
             flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
             borderBottomWidth: 2, borderBottomColor: active ? accent : 'transparent',
             opacity: busy ? .4 : pressed ? .7 : 1,
@@ -463,26 +606,17 @@ export function RatchetScreen({ production, home = false }: { production: boolea
         </Pressable>;
       })}
     </View>
-    {mode === 'send' && <View testID="pair-send-panel" style={{ gap: 12 }}>
-      {!peer.can_send && <AppText literal variant="small" style={{ color: c.mutedForeground }}>{peer.recovery_pending
+    {mode === 'send' && <View testID="pair-send-panel" style={{ gap: COMPOSER_ROW_GAP }}>
+      {notes && <AppText literal testID="notes-capacity" variant="small" style={{ color: notesFull ? c.destructive : c.mutedForeground }}>
+        {notesFull ? t('Notizen voll: 100 von 100. Nichts wird automatisch gelöscht – lösche Notizen, um neue zu speichern. Lesen und Löschen bleiben möglich.',
+          'Notes full: 100 of 100. Nothing is deleted automatically – delete notes to save new ones. Reading and deleting still work.')
+          : t(`${notesCount} von 100 Notizen · verschlüsselt nur auf diesem Gerät, nie übertragen.`, `${notesCount} of 100 notes · encrypted on this device only, never transmitted.`)}</AppText>}
+      {!notes && !peer.can_send && <AppText literal variant="small" style={{ color: c.mutedForeground }}>{peer.recovery_pending
         ? t('Erneuerung läuft: Paket teilen und die Bestätigung der anderen Person mit „Lesen“ öffnen. Bis dahin ist Senden gesperrt.', 'Renewal pending: share the packet and open the other person’s confirmation with “Read”. Sending is blocked until then.')
         : t('Die andere Person schreibt zuerst. Öffne ihre Nachricht oben – danach kannst du antworten.', 'The other person writes first. Open their message above – then you can reply.')}</AppText>}
-      <View style={{ position: 'relative' }}>
-        <TextInput testID="pair-text" accessibilityLabel={t('Nachricht', 'Message')} placeholder={t('Nachricht · max. 700 Zeichen', 'Message · max. 700 characters')}
-          placeholderTextColor={c.mutedForeground} multiline value={text} onChangeText={v => { setText(v); draft.current = null; setOp('send'); }}
-          editable={!busy && peer.can_send && !image} maxLength={700} style={[inputStyle, { minHeight: 90, paddingBottom: 32 }]} />
-        <AppText literal testID="pair-text-remaining" pointerEvents="none"
-          accessibilityLabel={t(`${Math.max(0, 700 - text.length)} Zeichen übrig`, `${Math.max(0, 700 - text.length)} characters remaining`)}
-          style={{ position: 'absolute', right: 10, bottom: 6, fontSize: 11, lineHeight: 14, color: c.inputCounter }}>
-          {Math.max(0, 700 - text.length)}
-        </AppText>
-      </View>
-      {image && <View style={layout.row}>
-        <AppText literal variant="small">{image.name ?? `${t('Bild', 'Image')} · ${image.width} × ${image.height}`} · {Math.ceil(image.base64.length * 3 / 4096)} KiB</AppText>
-        <Chip icon="x" label={t('Entfernen', 'Remove')} disabled={busy} onPress={() => { setImage(null); draft.current = null; }} />
-      </View>}
-      <View style={[layout.row, { alignItems: 'center', justifyContent: 'space-between' }]}>
-        <LocationAttachment key={peer.id} english={en} disabled={busy || !peer.can_send || !appLock.unlocked}
+      <View testID="pair-composer-capsule" style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 2, paddingHorizontal: 4, paddingVertical: 4,
+        minHeight: COMPOSER_CONTROL_HEIGHT + 8, borderRadius: 26, borderWidth: 1, borderColor: c.input, backgroundColor: c.card }}>
+        <LocationAttachment key={peer.id} english={en} disabled={busy || !peer.can_send || !appLock.unlocked || !profile.rules.media}
           text={text} onChange={value => { setImage(null); setText(value); draft.current = null; setOp('send'); }}
           onVoice={() => {
             if (text.trim() || image) {
@@ -509,48 +643,85 @@ export function RatchetScreen({ production, home = false }: { production: boolea
                 ? t('Kamerazugriff nicht erlaubt. Bitte in den iPhone-Einstellungen für Qyveil freigeben.', 'Camera access denied. Allow it for Qyveil in iPhone Settings.')
                 : t('Bild nicht verfügbar. Neuer iOS-Build erforderlich; maximal 1 MB nach Verkleinerung.', 'Image unavailable. New iOS build required; maximum 1 MB after resizing.') }); });
           }} />
+        {requestOpen && !notes && <RequestPaymentModal key={`${peer.id}:${chatNetwork}`} network={chatNetwork} connection={peer.id} onClose={() => setRequestOpen(false)} onSend={sendPaymentMessage} />}
+        {image ? <ComposerAttachment attachment={image} disabled={busy} english={en} onRemove={() => {
+          if (working.current) return;
+          imagePick.current++; setImage(null); draft.current = null; setOp('send');
+        }} /> : <AutoGrowInput testID="pair-text" accessibilityLabel={t('Nachricht', 'Message')} placeholder={t('Nachricht', 'Message')}
+          placeholderTextColor={c.mutedForeground} value={text} onChangeText={v => { setText(v); draft.current = null; setOp('send'); }}
+          editable={!busy && peer.can_send} maxLength={700} style={{ color: c.foreground }} />}
+        <Pressable testID="pair-send" accessibilityRole="button" accessibilityLabel={t('Verschlüsseln', 'Encrypt')}
+          accessibilityState={{ disabled: busy || !peer.can_send || (!text && !image), busy: busyKey === 'send' }}
+          disabled={busy || !peer.can_send || (!text && !image)} onPress={() => void send(peer)}
+          style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: c.primary,
+            opacity: busy || !peer.can_send || (!text && !image) ? .38 : pressed ? .75 : 1, transform: [{ scale: pressed ? .94 : 1 }] })}>
+          {busyKey === 'send' ? <ActivityIndicator color={c.primaryForeground} /> : <Feather name="send" size={19} color={c.primaryForeground} />}
+        </Pressable>
+      </View>
+      <View testID="pair-send-controls" style={[layout.row, { minHeight: COMPOSER_CONTROL_HEIGHT, alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 6 }]}>
+        <View testID="pair-send-options-column" style={{ flex: 1, minWidth: 0 }}>
         <Pressable testID="pair-options" accessibilityRole="button" disabled={busy || !peer.can_send}
           accessibilityLabel={t('Nachrichtenoptionen', 'Message options')} onPress={() => setOptsOpen(true)} hitSlop={8}
-          style={{ flex: 1, minWidth: 44, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, opacity: busy || !peer.can_send ? .4 : 1 }}>
+          style={{ flexShrink: 1, minWidth: 44, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, opacity: busy || !peer.can_send ? .4 : 1 }}>
           <Feather name="sliders" size={18} color={optionsActive(opts) ? c.primary : c.mutedForeground} />
-          <AppText literal variant="small" style={{ flexShrink: 1, color: optionsActive(opts) ? c.primary : c.mutedForeground }}>
-            {optionsActive(opts) ? [opts.oneTime && t('Einmalig', 'One-time'), opts.password && t('Passwort', 'Password')].filter(Boolean).join(' · ') : t('Optionen', 'Options')}</AppText>
+          <AppText literal variant="small" numberOfLines={1} style={{ flexShrink: 1, color: optionsActive(opts) ? c.primary : c.mutedForeground }}>
+            {optionsActive(opts) ? [opts.oneTime && t('Einmalig', 'One-time'), opts.password && t('Passwort', 'Password'), opts.sendAt && t('Geplant', 'Scheduled')].filter(Boolean).join(' · ') : t('Optionen', 'Options')}</AppText>
         </Pressable>
-        <View style={{ flex: 1 }}>
-          <Action testID="pair-send" label={t('Verschlüsseln', 'Encrypt')} icon="lock" busy={busyKey === 'send'} disabled={busy || !peer.can_send || (!text && !image)} onPress={() => void send(peer)} />
+        </View>
+        <View testID="pair-send-payment-column" style={{ flex: 1, minWidth: 0, alignItems: 'center' }}>
+        {walletChat && !notes && !image && <Pressable testID="pair-payment-request" accessibilityRole="button" accessibilityLabel={t('Zahlung', 'Payment')}
+          disabled={busy || !peer.can_send || !appLock.unlocked} onPress={() => setRequestOpen(true)}
+          style={({ pressed }) => ({ minHeight: 44, minWidth: 44, flexShrink: 0, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', opacity: busy || !peer.can_send || !appLock.unlocked ? .38 : pressed ? .6 : 1 })}>
+          <Feather name="dollar-sign" size={20} color={c.receive} />
+          <AppText literal variant="small" numberOfLines={1} style={{ color: c.mutedForeground }}>{t('Zahlung', 'Payment')}</AppText>
+        </Pressable>}
+        </View>
+        <View testID="pair-send-counter-column" style={{ flex: 1, minWidth: 0, alignItems: 'flex-end' }}>
+        {!image && <AppText literal testID="pair-text-remaining"
+          accessibilityLabel={t(`${Math.max(0, 700 - text.length)} Zeichen übrig`, `${Math.max(0, 700 - text.length)} characters remaining`)}
+          variant="small" style={{ color: c.inputCounter }}>
+          {Math.max(0, 700 - text.length)}
+        </AppText>}
         </View>
       </View>
       {!messageOptionsAvailable && <AppText literal variant="small" style={{ color: c.mutedForeground }}>{t('Nachrichtenoptionen brauchen einen neuen iPhone-Build.', 'Message options need a new iPhone build.')}</AppText>}
       <MessageOptionsModal visible={optsOpen && messageOptionsAvailable} value={opts} t={t} onClose={() => setOptsOpen(false)}
+        scheduleAvailable={production && methods.push && pushOn && scheduled.ready && scheduledRemindersAvailable}
         onApply={v => { setOpts(v); draft.current = null; setOp('send'); setOptsOpen(false); }} />
       <OpStatus op={ops.send} testID="pair-send-status" />
     </View>}
-    {mode === 'receive' && <View testID="pair-receive-panel" style={{ gap: 12 }}>
-      <LinkIn tone="receive" testID="pair-import-link" value={input} onChange={setInput} t={t} disabled={busy} methods={methods} placeholder={t('Nachrichtenlink einfügen', 'Paste message link')} />
+    {mode === 'receive' && <View testID="pair-receive-panel" style={{ gap: COMPOSER_ROW_GAP }}>
+      <LinkIn tone="receive" testID="pair-import-link" value={input} onChange={setInput} t={t} disabled={busy} methods={messageMethods} placeholder={t('Nachrichtenlink einfügen', 'Paste message link')}
+        onSubmit={() => void openMsg(peer)} submitLabel={t('Entschlüsseln', 'Decrypt')} submitBusy={busyKey === 'import'} />
       {ops.import?.state === 'error' && <Chip tone="receive" testID="pair-import-retry" icon="refresh-cw"
         label={t('Erneut versuchen', 'Retry')} disabled={busy || !input.trim()} onPress={() => void openMsg(peer)} />}
       <OpStatus op={ops.import} testID="pair-import-status" />
     </View>}
   </View> : null;
 
-  return <Screen title={contactHeader && peer ? `Qyveil · ${label(peer)}` : t('Qyveil · Verbindungen', 'Qyveil · Connections')} literalTitle back={!home && !contactHeader} bottom={!chat}
-    right={contactHeader && peer ? <View testID="pair-header-avatar" style={[st.avatar, { backgroundColor: c.secondary }]}>
-      <AppText literal style={{ color: c.primary, fontWeight: '600' }}>{contactInitials(label(peer))}</AppText>
+  return <Screen title={contactHeader && peer ? label(peer) : home ? t('Kontakte', 'Contacts') : t('Verbindungen', 'Connections')} literalTitle back={!home && !contactHeader} bottom={!chat} material={!chat && !notes}
+    right={contactHeader && peer ? <View testID="pair-header-avatar" style={[st.avatar, { backgroundColor: c.secondary, overflow: 'hidden' }]}>
+      {avatars[peer.id] && !notes ? <Image source={{ uri: avatars[peer.id] }} style={{ width: 36, height: 36 }} />
+        : <AppText literal style={{ color: c.primary, fontWeight: '600' }}>{contactInitials(label(peer))}</AppText>}
     </View> : undefined}>
     {chat && <View testID="pair-sticky-navigation" style={[layout.row, { justifyContent: 'space-between', paddingHorizontal: 18, paddingBottom: 12 }]}>
-      {back(overview)}
-      <View style={[layout.row, { gap: 4 }]}>
-        <Pressable testID="pair-call-audio" accessibilityRole="button" accessibilityLabel={t('Audioanruf', 'Audio call')} disabled={busy} hitSlop={8} onPress={() => startCall(peer!, 'audio')} style={st.back}>
-          <Feather name="phone" size={17} color={c.receive} /></Pressable>
-        <Pressable testID="pair-call-video" accessibilityRole="button" accessibilityLabel={t('Videoanruf', 'Video call')} disabled={busy} hitSlop={8} onPress={() => startCall(peer!, 'video')} style={st.back}>
-          <Feather name="video" size={17} color={c.receive} /></Pressable>
+      <View style={{ flex: 1, minWidth: 0, alignItems: 'flex-start' }}>
+        {back(overview)}
       </View>
-      <Pressable testID="pair-connection-manage" accessibilityRole="button" accessibilityLabel={t('Kontakt verwalten', 'Manage contact')} disabled={busy}
-        onPress={() => { hideRead(); setVisibleMessage(null); setRemove(null); setManaging(true); }} hitSlop={8} style={st.back}>
-        <AppText literal variant="small" style={{ color: c.mutedForeground }}>{t('Kontakt verwalten', 'Manage contact')}</AppText>
-        <Feather name="settings" size={15} color={c.mutedForeground} />
-      </Pressable>
+      {!notes && <Pressable testID="pair-call" accessibilityRole="button" accessibilityLabel={t('Anrufen – Audio oder Video wählen', 'Call – choose audio or video')} disabled={busy} hitSlop={8} onPress={() => startCall(peer!)}
+        style={[st.back, { width: 44, justifyContent: 'center' }]}>
+        <Feather name="phone" size={22} color={c.receive} />
+      </Pressable>}
+      <View style={{ flex: 1, minWidth: 0, alignItems: 'flex-end' }}>
+        <Pressable testID="pair-connection-manage" accessibilityRole="button" accessibilityLabel={t('Verwalten', 'Manage')} disabled={busy}
+          onPress={() => { hideRead(); setVisibleMessage(null); setRemove(null); setManaging(true); }} hitSlop={8} style={[st.back, { maxWidth: '100%', alignSelf: 'flex-end', justifyContent: 'flex-end' }]}>
+          <AppText literal variant="small" style={{ color: c.mutedForeground, flexShrink: 1, textAlign: 'right' }}>{t('Verwalten', 'Manage')}</AppText>
+          <Feather name="settings" size={15} color={c.mutedForeground} />
+        </Pressable>
+      </View>
     </View>}
+    {chat && <MessageSearchControls key={`search-pills:${peer?.id}`} mode="pills" value={messageSearch}
+      onApply={applyMessageSearch} english={en} disabled={busy || !appLock.unlocked} />}
     {chat && !!callNote && <View style={{ paddingHorizontal: 18, paddingBottom: 10 }}><Notice error>{callNote}</Notice></View>}
     {step === 'manage' && peer && <View testID="pair-manage-screen" style={[layout.row, { justifyContent: 'space-between', paddingHorizontal: 18, paddingBottom: 12 }]}>
       <Pressable testID="pair-manage-back" accessibilityRole="button" accessibilityLabel={t('Zurück zur Unterhaltung', 'Back to conversation')} disabled={busy}
@@ -558,7 +729,7 @@ export function RatchetScreen({ production, home = false }: { production: boolea
         <Feather name="arrow-left" size={15} color={c.mutedForeground} />
         <AppText literal variant="small" style={{ color: c.mutedForeground }}>{t('Unterhaltung', 'Conversation')}</AppText>
       </Pressable>
-      <AppText literal variant="small" accessibilityRole="header" style={{ color: c.mutedForeground }}>{t('Kontakt verwalten', 'Manage contact')}</AppText>
+      <AppText literal variant="small" accessibilityRole="header" style={{ color: c.mutedForeground }}>{t('Verwalten', 'Manage')}</AppText>
     </View>}
     <ConversationDock composer={composer} home={home}>
     <ScrollView testID="pair-history-scroll" key={`${step}:${peer?.id ?? ''}:${again}`}
@@ -612,18 +783,33 @@ export function RatchetScreen({ production, home = false }: { production: boolea
               <AppText literal variant="small" style={{ flex: 1, color: c.mutedForeground, letterSpacing: 1 }}>{t('KONTAKTE', 'CONTACTS')}</AppText>
             </View>
             <OpStatus op={ops.load} testID="pair-load-status" />
-            {peers.length === 0 && !ops.load && <AppText literal variant="small" style={{ color: c.mutedForeground }}>{t('Noch niemand hinzugefügt.', 'Nobody added yet.')}</AppText>}
-            {peers.map(p => <Pressable key={p.id} testID={`pair-peer-${p.id.slice(0, 8)}`} accessibilityRole="button" accessibilityLabel={`${label(p)}, ${status(p)}`}
+            {notesRoom && <Pressable testID="pair-personal-notes" accessibilityRole="button" accessibilityLabel={`${label(notesRoom)}, ${status(notesRoom)}`}
+              disabled={busy} onPress={() => choose(notesRoom)} style={({ pressed }) => [st.peer, { borderColor: c.sendBorder, backgroundColor: c.sendSurface, opacity: pressed ? .7 : 1 }]}>
+              <View style={[st.avatarLg, { backgroundColor: c.secondary }]}><Feather name="book-open" size={20} color={c.primary} /></View>
+              <View style={{ flex: 1 }}>
+                <AppText literal style={{ fontWeight: '600' }} numberOfLines={1}>{label(notesRoom)}</AppText>
+                <AppText literal variant="small" style={{ color: c.mutedForeground }}>{status(notesRoom)}</AppText>
+              </View>
+              <Feather name="lock" size={15} color={c.mutedForeground} />
+              <Feather name="chevron-right" size={18} color={c.mutedForeground} />
+            </Pressable>}
+            {contacts.length === 0 && !ops.load && <AppText literal variant="small" style={{ color: c.mutedForeground }}>{t('Noch niemand hinzugefügt.', 'Nobody added yet.')}</AppText>}
+            {contacts.map(p => {
+              const unread = unreadMessageCount(p);
+              return <Pressable key={p.id} testID={`pair-peer-${p.id.slice(0, 8)}`} accessibilityRole="button" accessibilityLabel={`${label(p)}, ${status(p)}${unread ? `, ${unreadDescription(unread, en)}` : ''}`}
               disabled={busy} onPress={() => choose(p)} style={({ pressed }) => [st.peer, { borderColor: c.border, backgroundColor: c.card, opacity: pressed ? .7 : 1 }]}>
-              <View style={[st.avatar, { backgroundColor: c.secondary }]}>
-                <AppText literal style={{ color: p.confirmed ? c.primary : c.mutedForeground, fontWeight: '600' }}>{contactInitials(label(p))}</AppText>
+              <View style={[st.avatarLg, { backgroundColor: p.confirmed ? c.receive : c.secondary, overflow: 'hidden' }]}>
+                {avatars[p.id] ? <Image source={{ uri: avatars[p.id] }} style={{ width: 44, height: 44 }} />
+                  : <AppText literal variant="label" style={{ color: p.confirmed ? c.receiveForeground : c.mutedForeground }}>{contactInitials(label(p))}</AppText>}
               </View>
               <View style={{ flex: 1 }}>
                 <AppText literal style={{ fontWeight: '600' }} numberOfLines={1}>{label(p)}</AppText>
                 <AppText literal variant="small" style={{ color: p.confirmed ? c.primary : c.mutedForeground }}>{status(p)}</AppText>
               </View>
+              <UnreadIndicator count={unread} english={en} testID={`pair-unread-${p.id.slice(0, 8)}`} />
               <Feather name="chevron-right" size={18} color={c.mutedForeground} />
-            </Pressable>)}
+            </Pressable>;
+            })}
           </View>
           <Pressable testID="pair-add" accessibilityRole="button"
             hitSlop={6}
@@ -632,12 +818,12 @@ export function RatchetScreen({ production, home = false }: { production: boolea
             disabled={busy || !available}
             onPress={() => { setOps({}); setOldLink(false); setView('add'); }}
             style={({ pressed }) => ({
-              width: 38, height: 38, borderRadius: 19, alignSelf: 'center',
+              width: 56, height: 56, borderRadius: 28, alignSelf: 'center',
               alignItems: 'center', justifyContent: 'center', marginVertical: 12,
               borderWidth: 2, borderColor: c.primary, backgroundColor: c.card,
               opacity: busy || !available ? .4 : pressed ? .65 : 1,
             })}>
-            <Feather name="plus" size={18} color={c.primary} />
+            <Feather name="plus" size={24} color={c.primary} />
           </Pressable>
           <Details testID="pair-manage" title={t('Technische Details und Verwaltung', 'Technical details and management')}>
             {technical}
@@ -647,35 +833,52 @@ export function RatchetScreen({ production, home = false }: { production: boolea
         {step === 'add' && <>
           {back(overview)}
           <StepHead title={t('Jemanden hinzufügen', 'Add someone')}
-            body={t('Ihr steht zusammen. Eine Person zeigt ihren Code, die andere scannt ihn – dann umgekehrt.', 'Stand together. One shows their code, the other scans it – then the other way round.')} />
-          {methods.qr && <Choice testID="pair-start" icon="maximize" title={t('Meinen Code zeigen', 'Show my code')}
-            body={t('Die andere Person scannt ihn mit Qyveil.', 'The other person scans it with Qyveil.')} disabled={busy || !available} busy={busyKey === 'offer'} onPress={() => void startShow()} />}
-          <OpStatus op={ops.offer} testID="pair-start-status" />
-          {methods.qr && <Choice testID="pair-join" icon="camera" title={t('Ihren Code scannen', 'Scan their code')}
-            body={t('Die andere Person zeigt schon ihren Code.', 'The other person is already showing their code.')} disabled={busy} onPress={() => { setOps({}); setOldLink(false); setView('join'); }} />}
-          {!methods.qr && !nearbyOk && !methods.audio && <Notice>{t('Kein verfügbarer Pairing-Weg aktiviert. QR-Code oder lokales Phone-2-Phone in den Einstellungen einschalten.', 'No available pairing method is enabled. Enable QR code or local Phone-to-Phone in Settings.')}</Notice>}
+            body={t('Wähle, wie ihr euch koppeln möchtet.', 'Choose how you want to pair.')} />
+          {pairing.qr && <Choice testID="pair-qr" icon="maximize" title="QR-Code"
+            body={t('Persönlich per QR-Code koppeln.', 'Pair in person using QR codes.')} disabled={busy || !available}
+            onPress={() => { setOps({}); setOldLink(false); setView('qr'); }} />}
+          {production && available && profile.rules.remote && settings.remotePairingPrototype === true && <Choice testID="pair-remote-prototype" icon="users"
+            title={t('Rendezvous Code', 'Rendezvous Code')}
+            body={t('Während eines Gesprächs mit gegenseitiger TAN-Prüfung koppeln.', 'Pair during a conversation using mutual TAN verification.')}
+            disabled={busy}
+            onPress={() => remoteRouter.push('/remote-pairing')} />}
+          {!pairing.qr && !nearbyOk && !methods.audio && !(profile.rules.remote && settings.remotePairingPrototype === true) && <Notice>{t('Keine Kopplungsart aktiviert.', 'No pairing method enabled.')}</Notice>}
           {methods.audio && <Choice testID="pair-audio" icon="volume-2" title="Audio · BulkPHY" body={t('0,6–10 kHz · mit QR-Verifikation.','0.6–10 kHz · with QR verification.')} disabled={busy} onPress={()=>{setPairingTransport('audio');setOps({});setView('nearby');}} />}
           {nearbyOk && <Choice testID="pair-nearby" icon="radio" title={t('iPhone zu iPhone', 'iPhone to iPhone')}
             body={t('Pakete per Nähe, bestätigt mit kleinen Codes.', 'Packets nearby, confirmed with small codes.')} disabled={busy} onPress={() => { setPairingTransport('local');setOps({}); setOldLink(false); setView('nearby'); }} />}
 
         </>}
 
-        {!methods.qr && (step==='join'||step==='show'||step==='reply'||again) && <>
-          {back(overview)}
-          <Notice>{t('QR-Übertragung ist ausgeschaltet. In den Einstellungen wieder einschalten, um dieses QR-Pairing fortzusetzen.', 'QR transfer is disabled. Enable it in Settings to continue this QR pairing.')}</Notice>
+        {pairing.qr && step === 'qr' && <>
+          {back(() => { setOps({}); setView('add'); }, t('Kopplungsart', 'Pairing method'))}
+          <StepHead title="QR-Code" body={t('Eine Person sendet, die andere empfängt.', 'One person sends, the other receives.')} />
+          <Choice testID="pair-start" icon="send" title={t('Senden', 'Send')}
+            body={t('Meinen Code zeigen', 'Show my code')} disabled={busy || !available}
+            busy={busyKey === 'offer'} onPress={() => void startShow()} />
+          <OpStatus op={ops.offer} testID="pair-start-status" />
+          <Choice testID="pair-join" icon="download" title={t('Empfangen', 'Receive')}
+            body={t('Ihren Code scannen', 'Scan their code')} disabled={busy}
+            onPress={() => { setOps({}); setOldLink(false); setView('join'); }} />
         </>}
-        {methods.qr && step === 'join' && <>
+
+        {!pairing.qr && (step==='qr'||step==='join'||step==='show'||step==='reply'||again) && <>
           {back(overview)}
+          <Notice>{t('QR-Kopplung ist ausgeschaltet. Unter Einstellungen → Kopplung wieder einschalten.', 'QR pairing is disabled. Enable it under Settings → Pairing.')}</Notice>
+        </>}
+        {pairing.qr && step === 'join' && <>
+          {back(() => { setOps({}); setOldLink(false); setView('qr'); }, 'QR-Code')}
           <StepHead title={t('Ihren Code scannen', 'Scan their code')} body={direct} />
           <PairScanner testID="scan-offer" t={t} label={t('Kamera öffnen', 'Open camera')} disabled={busy} onScan={scanTheirs} />
         </>}
 
-        {step === 'nearby' && (pairingTransport==='audio'?methods.audio:nearbyOk) && <>
+        {step === 'nearby' && <>
           {back(() => setView('add'))}
-          <NearbyPairingWizard transport={pairingTransport} t={t} disabled={busy} createOffer={nearbyOffer} verify={nearbyVerify} onDone={nearbyDone} onCancel={() => setView('add')} />
+          {(pairingTransport==='audio'?methods.audio:nearbyOk)
+            ? <NearbyPairingWizard transport={pairingTransport} t={t} disabled={busy} createOffer={nearbyOffer} verify={nearbyVerify} onDone={nearbyDone} onCancel={() => setView('add')} />
+            : <Notice>{t('Diese Kopplungsart ist ausgeschaltet oder auf diesem Gerät nicht verfügbar.', 'This pairing method is disabled or unavailable on this device.')}</Notice>}
         </>}
 
-        {methods.qr && step === 'show' && peer && <>
+        {pairing.qr && step === 'show' && peer && <>
           {back(overview)}
           <StepHead title={t('Lass sie deinen Code scannen', 'Let them scan your code')}
             body={t('Die andere Person tippt in Qyveil auf „Ihren Code scannen“ und richtet die Kamera auf deinen Bildschirm.', 'The other person taps “Scan their code” in Qyveil and points the camera at your screen.')} />
@@ -688,13 +891,13 @@ export function RatchetScreen({ production, home = false }: { production: boolea
           {manage(peer)}
         </>}
 
-        {methods.qr && (step === 'reply' || (step === 'chat' && again)) && peer && <>
+        {pairing.qr && (step === 'reply' || (step === 'chat' && again)) && peer && <>
           {back(overview)}
           <StepHead title={t('Jetzt deinen Code zeigen', 'Now let them scan yours')}
             body={t('Auf diesem Telefon ist alles bereit. Die andere Person muss diesen Code noch direkt scannen – erst dann kann sie dir schreiben. Dieses Telefon merkt nicht, wann das passiert ist.', 'Everything is ready on this phone. The other person still has to scan this code directly – only then can they write to you. This phone cannot tell when that has happened.')} />
           <QrOnly testID="pair-return-code" value={peerLink} t={t} />
           <Action testID="pair-reply-done" label={t('Weiter', 'Continue')} icon="arrow-right" disabled={busy} onPress={() => { setDone(d => [...d, peer.id]); setAgain(false); }} />
-          <AppText literal variant="small" style={{ color: c.mutedForeground, textAlign: 'center' }}>{t('Den Code findest du später unter „Kontakt verwalten“ wieder.', 'You can find this code again under “Manage contact”.')}</AppText>
+          <AppText literal variant="small" style={{ color: c.mutedForeground, textAlign: 'center' }}>{t('Den Code findest du später unter „Verwalten“ wieder.', 'You can find this code again under “Manage”.')}</AppText>
         </>}
 
         {step === 'old' && peer && <>
@@ -708,12 +911,21 @@ export function RatchetScreen({ production, home = false }: { production: boolea
 
         {step === 'manage' && peer && <>
           {manageBody(peer, true)}
-          <View style={{ gap: 8 }}>{technical}</View>
         </>}
 
         {step === 'chat' && !again && peer && <>
           <View testID="pair-messages" style={{ gap: 16 }}>
-          {chronologicalMessageIds(peer.pending, peer.archives, peer.message_times).map(message => {
+          {!notes && scheduled.error && <>
+            <Notice error>{t('Versandtermine konnten nicht geladen werden. Übertragungsaktionen bleiben gesperrt.', 'Send schedules could not be loaded. Transfer actions remain blocked.')}</Notice>
+            <Action secondary label={t('Erneut versuchen', 'Retry')} onPress={scheduled.reload} />
+          </>}
+          {searchActive && !filteredMessageIds.length && <>
+            <Notice>{t('Keine passenden Nachrichten. Nur in dieser entsperrten Sitzung geöffnete normale Nachrichten werden berücksichtigt.',
+              'No matching messages. Only normal messages opened in this unlocked session are included.')}</Notice>
+            <Action secondary label={t('Suche & Filter zurücksetzen', 'Reset search & filters')}
+              onPress={() => applyMessageSearch(EMPTY_MESSAGE_SEARCH)} />
+          </>}
+          {filteredMessageIds.map(message => {
             const r: Remove = { operation: 'DeleteMessage', id: peer.id, message };
             // Use local engine-owned lists, never unverified packet sender fields.
             const outgoing = peer.outbox.includes(message);
@@ -725,27 +937,41 @@ export function RatchetScreen({ production, home = false }: { production: boolea
               return current.has(key) ? current : new Set(current).add(key);
             });
             const acknowledgeNearby = () => setNearbyAcknowledged(current => new Set(current).add(`${peer.id}:${message}`));
-            const transferActions = outgoing ? <MessageTransferActions image={peer.image_messages?.includes(message)} menu contactId={peer.id} messageId={message} production={production}
-              methods={methods} disabled={busy || !appLock.unlocked} t={t} onNearbyAcknowledged={acknowledgeNearby} onShared={markShared}>
+            const transferActions = !notes && outgoing && scheduled.ready && (!scheduled.rows[message] || scheduled.rows[message].phase === 'released') ? <MessageTransferActions image={peer.image_messages?.includes(message)} menu contactId={peer.id} messageId={message} production={production}
+              methods={messageMethods} disabled={busy || !appLock.unlocked || (!profile.rules.media && !!peer.image_messages?.includes(message))} t={t} onNearbyAcknowledged={acknowledgeNearby} onShared={markShared}>
               {pushOn && <PushMessageAction contactId={peer.id} messageId={message} push={push} t={t} disabled={busy} />}
             </MessageTransferActions> : null;
-            const unopened = peer.pending.includes(message);
             const visible = settings.readSeconds === 0 ? visibleMessages.has(`${peer.id}:${message}`) : visibleMessage === `${peer.id}:${message}`;
-            const origin = outgoing ? t('Du · Ausgehend', 'You · Outgoing')
-              : unopened && !visible ? t('Eingehend · Ungeöffnet', 'Incoming · Unopened')
-                : t('Andere Seite · Empfangen', 'Other side · Received');
+            const unread = isUnreadMessage(peer, message, visible);
+            const origin = notes ? t('Notiz', 'Note') : outgoing ? t('Du · Ausgehend', 'You · Outgoing')
+              : t('Andere Seite · Empfangen', 'Other side · Received');
             const time = shortMessageTime(peer.message_times?.[message], en);
             const heading = [time, origin].filter(Boolean).join(' · ');
-            const timeKind = outgoing ? t('Lokal verschlüsselt', 'Encrypted locally') : t('Lokal empfangen', 'Received locally');
+            const timeKind = notes ? t('Lokal gespeichert', 'Saved locally') : outgoing ? t('Lokal verschlüsselt', 'Encrypted locally') : t('Lokal empfangen', 'Received locally');
             return <View key={message} style={{ gap: 8 }}>
               <View style={{ gap: 4, width: '90%', alignSelf: outgoing ? 'flex-end' : 'flex-start' }}>
               <View testID={`pair-origin-${message}`} accessibilityLabel={heading} accessibilityHint={time ? timeKind : undefined}
                 style={[layout.row, { gap: 6, justifyContent: outgoing ? 'flex-end' : 'flex-start' }]}>
                 <Feather name={outgoing ? 'arrow-up-right' : 'arrow-down-left'} size={16}
                   color={outgoing ? c.primary : c.receive} />
-                <AppText literal variant="small" style={{ color: outgoing ? c.primary : c.receiveMuted, flexShrink: 1 }}>{heading}</AppText>
+                <AppText literal variant="small" style={{ color: outgoing ? c.primary : unread ? c.receive : c.receiveMuted, flexShrink: 1 }}>{heading}</AppText>
+                {unread && <UnreadIndicator english={en} testID={`message-unread-${message}`} />}
               </View>
               <LabReader tone={outgoing ? undefined : 'receive'} production={production} seconds={settings.readSeconds ?? 15} connection={peer.id} receipt={message} english={en}
+                onSearchableContent={(value, archiveId) => {
+                  if (!unlockedNow.current || searchContact.current !== peer.id || AppState.currentState !== 'active') return;
+                  setSearchEntries(current => {
+                    // Incoming receipt IDs become archive IDs after a successful
+                    // read. Keep the authenticated alias so refresh retains hits.
+                    const ids = [...new Set([message, archiveId])];
+                    if (ids.every(id => value
+                      ? current[id]?.kind === value.kind && current[id]?.value === value.value
+                      : !current[id])) return current;
+                    const next = { ...current };
+                    for (const id of ids) { if (value) next[id] = value; else delete next[id]; }
+                    return next;
+                  });
+                }}
                 transferActions={transferActions}
                 localTime={time ? `${timeKind}: ${time}` : undefined}
                 onVisibilityChange={shown => {
@@ -763,14 +989,28 @@ export function RatchetScreen({ production, home = false }: { production: boolea
                 <MessageCardIcon testID={`pair-delete-${message.slice(0, 6)}`} icon="trash-2" danger label={t('Löschen', 'Delete')} disabled={busy} onPress={() => setRemove(r)} />
               </> : null} />
               </View>
-              {outgoing && (pushDelivered || nearbyReceived || shared) && <AppText literal variant="small" testID={`message-delivery-${message}`}
+              {!notes && outgoing && (pushDelivered || nearbyReceived || shared) && <AppText literal variant="small" testID={`message-delivery-${message}`}
                 style={{ alignSelf: 'flex-end', width: '90%', textAlign: 'right', color: c.mutedForeground }}>
                 {pushDelivered || nearbyReceived ? t('Übertragen', 'Transferred') : t('Geteilt', 'Shared')}
               </AppText>}
-              {outgoing && !pushDelivered && <MessageTransferActions image={peer.image_messages?.includes(message)} started={shared || nearbyReceived || !!push.view?.deliveries[message]} contactId={peer.id} messageId={message} production={production} methods={methods} disabled={busy || !appLock.unlocked} t={t} onNearbyAcknowledged={acknowledgeNearby} onShared={markShared}>
+              {!notes && outgoing && !pushDelivered && scheduled.ready && (!scheduled.rows[message] || scheduled.rows[message].phase === 'released') && <MessageTransferActions image={peer.image_messages?.includes(message)} started={shared || nearbyReceived || !!push.view?.deliveries[message]} contactId={peer.id} messageId={message} production={production} methods={messageMethods} disabled={busy || !appLock.unlocked || (!profile.rules.media && !!peer.image_messages?.includes(message))} t={t} onNearbyAcknowledged={acknowledgeNearby} onShared={markShared}>
                 {onStart => pushOn && <PushMessageAction contactId={peer.id} messageId={message} push={push} t={t} disabled={busy} onStart={onStart} onSetup={() => setManaging(true)} />}
               </MessageTransferActions>}
-              {outgoing && !pushDelivered && pushOn && <PushMessageAction statusOnly contactId={peer.id} messageId={message} push={push} t={t} disabled={busy || !appLock.unlocked} />}
+              {!notes && outgoing && scheduled.rows[message] && <ScheduledMessageStatus row={scheduled.rows[message]} english={en}
+                disabled={busy || !appLock.unlocked}
+                onCancel={async () => { await run(`schedule:${message}`, t('Wird storniert …', 'Cancelling …'), async () => {
+                  await transportService.cancelScheduled(peer.id, message);
+                  await labRequest({ operation: 'DeleteMessage', id: peer.id, message });
+                }, t('Stornierung oder Entfernen fehlgeschlagen. Erneut versuchen.', 'Cancellation or removal failed. Please retry.')); }} />}
+              {!notes && outgoing && scheduled.rows[message]?.phase === 'waiting' && scheduled.rows[message]?.reminder !== true && !isBrowser && <>
+                <Notice error>{t('Erinnerung nicht eingerichtet. Mitteilungen erlauben und erneut versuchen.', 'Reminder not set. Allow notifications and retry.')}</Notice>
+                <Action secondary label={t('Erinnerung erneut einrichten', 'Retry reminder')} disabled={busy || !appLock.unlocked}
+                  onPress={() => void run(`schedule:${message}`, t('Erinnerung wird eingerichtet …', 'Setting reminder …'),
+                    () => transportService.retryReminder(peer.id, message, en),
+                    t('Erinnerung konnte nicht eingerichtet werden. Mitteilungen in iOS prüfen.', 'Could not set reminder. Check iOS notification settings.'))} />
+              </>}
+              <OpStatus op={ops[`schedule:${message}`]} />
+              {!notes && outgoing && !pushDelivered && pushOn && (!scheduled.rows[message] || scheduled.rows[message].phase === 'released') && <PushMessageAction statusOnly contactId={peer.id} messageId={message} push={push} t={t} disabled={busy || !appLock.unlocked} />}
               <OpStatus op={ops[`msg:${message}`]} />
               <OpStatus op={opOf(r)} />
             </View>;
@@ -780,23 +1020,48 @@ export function RatchetScreen({ production, home = false }: { production: boolea
       </Animated.View>
     </ScrollView>
     </ConversationDock>
-    {chat && peer && <VoiceRecordingModal key={peer.id} visible={voiceOpen && appLock.unlocked} t={t}
-      onClose={() => { setVoiceOpen(false); voiceDraft.current = null; draft.current = null; }} onUse={async value => {
-        if (!unlockedNow.current || !peer.can_send || working.current || AppState.currentState !== 'active') throw new Error('Voice send cancelled');
-        // Keep retries idempotent, but never send a discarded older recording.
-        if (voiceDraft.current !== value) { draft.current = null; voiceDraft.current = value; }
-        if (!await send(peer, value)) throw new Error(t('Verschlüsseln fehlgeschlagen. Aufnahme bleibt zum erneuten Versuch erhalten.', 'Encryption failed. Recording is kept for retry.'));
+    {chat && peer && <VoiceRecordingModal key={peer.id} visible={voiceOpen && appLock.unlocked && profile.rules.media} t={t}
+      useLabel={t('Übernehmen', 'Use recording')}
+      onClose={() => { setVoiceOpen(false); }} onUse={value => {
+        if (!unlockedNow.current || !peer.can_send || working.current || !securityProfiles.rules().media || AppState.currentState !== 'active') throw new Error('Voice draft cancelled');
+        imagePick.current++; draft.current = null; setImage(value); setOp('send');
       }} />}
     {appLock.unlocked && remove?.operation === 'DeleteMessage' && confirmRemove(remove)}
   </Screen>;
 
   function manage(p: LabPeer, full = false) {
-    return <Details testID="pair-connection-manage" title={t('Kontakt verwalten', 'Manage contact')}>{manageBody(p, full)}</Details>;
+    return <Details testID="pair-connection-manage" title={t('Verwalten', 'Manage')}>{manageBody(p, full)}</Details>;
   }
   function manageBody(p: LabPeer, full = false) {
     const r: Remove = { operation: 'Retire', id: p.id };
+    const clearKey = `clear-history:${p.id}`;
+    const room = isPersonalNotes(p);
     return <>
-      {full && <>
+      {room && <AppText literal testID="notes-manage-info" variant="small" style={{ color: c.mutedForeground }}>{t('Persönliche Notizen sind dauerhaft und können nicht entfernt werden. Einzelne Notizen oder alle Notizen lassen sich löschen.', 'Personal notes are permanent and cannot be removed. You can delete single notes or all notes.')}</AppText>}
+      {full && !room && <>
+        <Action testID="pair-avatar-choose" label={t('Kontaktbild auswählen', 'Choose contact photo')} secondary disabled={busy || avatarBusy}
+          onPress={() => void (async () => {
+            setAvatarBusy(true); setAvatarError(false);
+            const epoch = ++imagePick.current;
+            try {
+              const chosen = await pickImage('library');
+              if (!chosen || epoch !== imagePick.current || !unlockedNow.current || selectedNow.current !== p.id) return;
+              await saveContactAvatar(p.id, chosen.base64);
+              const avatar = await loadContactAvatar(p.id);
+              if (avatar && epoch === imagePick.current && unlockedNow.current && selectedNow.current === p.id) setAvatars(current => ({ ...current, [p.id]: avatar }));
+            } catch { setAvatarError(true); }
+            finally { setAvatarBusy(false); }
+          })()} />
+        {avatars[p.id] && <Action testID="pair-avatar-remove" label={t('Kontaktbild entfernen', 'Remove contact photo')} secondary disabled={busy || avatarBusy}
+          onPress={() => void (async () => {
+            setAvatarBusy(true); setAvatarError(false);
+            try {
+              await removeContactAvatar(p.id);
+              setAvatars(current => { const next = { ...current }; delete next[p.id]; return next; });
+            } catch { setAvatarError(true); }
+            finally { setAvatarBusy(false); }
+          })()} />}
+        {avatarError && <Notice error>{t('Kontaktbild konnte nicht geladen, gespeichert oder gelöscht werden.', 'Could not load, save or remove contact photo.')}</Notice>}
         <TextInput testID="pair-name" value={name} onChangeText={v => { setName(v); setOp('rename'); }} editable={!busy} maxLength={60}
           placeholder={t('Name (nur auf diesem Gerät)', 'Name (only on this device)')} placeholderTextColor={c.mutedForeground}
           accessibilityLabel={t('Name', 'Name')} style={inputStyle} />
@@ -805,22 +1070,53 @@ export function RatchetScreen({ production, home = false }: { production: boolea
             await labRequest({ operation: 'Rename', id: p.id, name: name.trim() }); return t('Gespeichert.', 'Saved.');
           }, t('Name nicht gespeichert. 1–60 Zeichen verwenden.', 'Name not saved. Use 1–60 characters.'))} />
         <OpStatus op={ops.rename} testID="pair-rename-status" />
-        {methods.qr && p.role === 'answer' && <Action testID="pair-show-again" label={t('Meinen Code erneut zeigen', 'Show my code again')} secondary disabled={busy} onPress={() => { setManaging(false); setRemove(null); setAgain(true); }} />}
+        {pairing.qr && p.role === 'answer' && <Action testID="pair-show-again" label={t('Meinen Code erneut zeigen', 'Show my code again')} secondary disabled={busy} onPress={() => { setManaging(false); setRemove(null); setAgain(true); }} />}
       </>}
-      {full && production && <View style={{ gap: 8 }}>
-              <AppText literal variant="small" style={{ color: c.mutedForeground }}>{t('Nur eine Person startet, niemals gleichzeitig. Bei gestohlener Identität oder kompromittiertem Gerät zuerst das Gerät absichern und direkt neu koppeln. Diese Erneuerung ist kein Ersatz dafür.', 'Only one person starts, never both at once. If identity keys were stolen or a device is compromised, secure the device and pair directly again first. This renewal is not a replacement.')}</AppText>
+      {full && appLock.unlocked && <>
+        <MessageSearchControls key={`search-manage:${p.id}`} mode="manage" value={messageSearch}
+          onApply={applyMessageSearch} english={en} disabled={busy} />
+        <ClearContactMessagesAction key={p.id} english={en} disabled={busy || !(p.pending.length || p.archives.length)}
+          onConfirm={() => run(clearKey, t('Wird gelöscht …', 'Deleting …'), async () => {
+            hideRead();
+            const epoch = probeEpoch.current;
+            try {
+              const count = await clearContactMessages(p.id, value => labRequest(value),
+                () => active.current && probeEpoch.current === epoch && AppState.currentState === 'active');
+              return t(`${count} Nachrichten gelöscht.`, `${count} messages deleted.`);
+            } catch {
+              // Individual deletes may already have committed. Never claim rollback.
+              await refresh().catch(() => {});
+              throw new Hint(t('Löschen nicht vollständig abgeschlossen. Bereits gelöschte Nachrichten bleiben gelöscht. Erneut versuchen.',
+                'Deletion did not finish. Messages already deleted remain deleted. Try again.'));
+            }
+          }, t('Nachrichten konnten nicht vollständig gelöscht werden.', 'Messages could not be fully deleted.'))} />
+        <OpStatus op={ops[clearKey]} testID="contact-clear-messages-status" />
+      </>}
+      {full && production && !room && <View style={{ gap: 8 }}>
               <Chip testID="pair-renew-keys" icon="refresh-cw" label={p.recovery_ack
                 ? t('Bestätigung teilen', 'Share confirmation') : p.recovery_pending
                 ? t('Erneuerung erneut teilen', 'Share renewal again') : t('Sitzungsschlüssel erneuern', 'Renew session keys')}
                 disabled={busy || (!p.can_send && !p.recovery_pending)} onPress={() => void renewKeys(p)} />
               <OpStatus op={ops.renew} testID="pair-renew-status" />
+              {!!(p.recovery_packet || p.recovery_ack) && (methods.push || methods.pull) && p.confirmed && <>
+                <AppText literal variant="small">{p.recovery_ack
+                  ? t('Bestätigung über Push → P2P senden. STUN/TURN wird automatisch gewählt.',
+                    'Send confirmation via Push → P2P. STUN/TURN is selected automatically.')
+                  : t('Erneuerung über Push → P2P senden. STUN/TURN wird automatisch gewählt.',
+                    'Send renewal via Push → P2P. STUN/TURN is selected automatically.')}</AppText>
+                <PushMessageAction key={`${p.id}:${p.recovery_packet || p.recovery_ack}`}
+                  contactId={p.id} messageId={(p.recovery_packet || p.recovery_ack)!}
+                  push={push} t={t} disabled={busy || !appLock.unlocked} />
+              </>}
               {!!renewalOutput && <LinkOut testID="pair-renewal" link={renewalOutput} t={t} browser={preview} methods={methods} />}
             </View>}
-      {full && methods.push && production && p.confirmed && <PushTransportPanel contactId={p.id} push={push} t={t} disabled={busy} />}
-      {p.code && <AppText literal variant="small" selectable style={{ color: c.mutedForeground }}>{`${t('Sicherheitsnummer', 'Safety number')} ${p.code}`}</AppText>}
+      {full && !room && (methods.push || methods.pull) && production && p.confirmed && <PushTransportPanel contactId={p.id} push={push} t={t} disabled={busy} />}
+      {!room && p.code && <AppText literal variant="small" selectable style={{ color: c.mutedForeground }}>{`${t('Sicherheitsnummer', 'Safety number')} ${p.code}`}</AppText>}
+      {!room && <>
       <Action testID="pair-retire" label={t('Kontakt entfernen', 'Remove contact')} danger secondary disabled={busy} onPress={() => setRemove(r)} />
       {confirmRemove(r)}
       <OpStatus op={opOf(r)} testID="pair-retire-status" />
+      </>}
     </>;
   }
 }
@@ -842,9 +1138,10 @@ function Choice({ icon, title, body, onPress, disabled, busy, testID }: {
 
 const st = StyleSheet.create({
   boundary: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7 },
-  back: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 2 },
-  choice: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 18, borderRadius: 20, borderWidth: 1 },
+  back: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 44, minWidth: 44, justifyContent: 'center' },
+  choice: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, minHeight: 72, borderRadius: 18, borderWidth: 1 },
   choiceIcon: { width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  peer: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 14, borderWidth: 1 },
+  peer: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 14, paddingVertical: 12, minHeight: 68, borderRadius: 16, borderWidth: 1 },
+  avatarLg: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   avatar: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
 });

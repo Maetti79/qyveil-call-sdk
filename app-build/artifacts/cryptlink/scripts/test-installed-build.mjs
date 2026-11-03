@@ -62,7 +62,7 @@ try {
   state.language = 'en';
   text = await render();
   assert.match(text, /Native build number/);
-  assert.match(text, /Confirm TestFlight origin separately/);
+  assert.doesNotMatch(text, /TestFlight/, 'Native runtime metadata must not imply TestFlight provenance');
 
   for (const [os, environment, expected] of [
     ['web', 'standalone', /Browser preview/],

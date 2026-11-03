@@ -96,6 +96,16 @@ response = { ...session, deliveryConfirmed: true, pushAttempted: true };
 await assert.rejects(client.createTransfer(bob), 'server cannot turn push acceptance into delivery');
 response = { updated: true, deliveryConfirmed: false }; await client.update(session.id, 'ready');
 response = { sessions: [session] }; assert.deepEqual(await client.pending(), [session]);
+const callId = 'c'.repeat(32);
+response = {callId,ringAccepted:true,deliveryConfirmed:false};
+await client.ring(bob,{callId,mode:'audio',expires:Date.now()+100000});
+response = {callId,pending:true};
+assert.equal(await client.callStatus(callId),true);
+response = {ended:true}; await client.endCall(callId);
+for (const suffix of ['/calls',`/calls/${callId}/status`,`/calls/${callId}/end`]) {
+  const request = calls.find(c => c.url.endsWith(suffix));
+  assert(request,`${suffix} must reach fetch through the actual signed client`);
+}
 assert(calls.every(c => c.init.redirect === 'error' && c.init.credentials === 'omit'
   && c.init.cache === 'no-store'), 'no cross-origin redirects or ambient cookie auth');
 assert.equal(new Set(calls.map(c => c.init.headers['x-qyveil-nonce'])).size, calls.length);

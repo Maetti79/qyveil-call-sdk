@@ -1,5 +1,6 @@
 import React from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { AppText } from '@/components/ui';
 import { useColors } from '@/hooks/useColors';
 
 export default function QrQualificationRoute() {
@@ -7,7 +8,7 @@ export default function QrQualificationRoute() {
   if (!__DEV__) {
     return (
       <View style={{ flex: 1, backgroundColor: c.background, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-        <Text style={{ color: c.foreground, fontSize: 16 }}>Nicht verfügbar / Unavailable</Text>
+        <AppText>Nicht verfügbar</AppText>
       </View>
     );
   }

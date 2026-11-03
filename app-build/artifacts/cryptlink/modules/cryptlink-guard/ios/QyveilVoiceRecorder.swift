@@ -21,7 +21,9 @@ final class QyveilVoiceRecorder: NSObject {
     let center = NotificationCenter.default
     for name in [UIApplication.didEnterBackgroundNotification, AVAudioSession.interruptionNotification,
                  UIApplication.userDidTakeScreenshotNotification, UIScreen.capturedDidChangeNotification] {
-      observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+      observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+        if !PrivacySession.captureEnabled &&
+          (note.name == UIApplication.userDidTakeScreenshotNotification || note.name == UIScreen.capturedDidChangeNotification) { return }
         self?.discard()
       })
     }

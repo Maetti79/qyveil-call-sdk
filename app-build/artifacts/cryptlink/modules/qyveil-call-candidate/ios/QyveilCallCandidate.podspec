@@ -11,6 +11,7 @@ Pod::Spec.new do |s|
   s.platforms = { :ios => '16.0' }
   s.source = { :git => '' }
   s.static_framework = true
+  s.frameworks = 'AVFoundation', 'CallKit', 'PushKit'
   s.dependency 'ExpoModulesCore'
   s.source_files = '*.swift', 'native/*.{h,mm}'
   s.private_header_files = 'native/*.h'

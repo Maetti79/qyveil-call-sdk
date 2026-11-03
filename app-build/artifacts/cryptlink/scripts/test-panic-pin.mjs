@@ -6,7 +6,7 @@ import {readFile} from 'node:fs/promises';
 const H={data:new Map([['cryptlink.pin-secret.v1','01'.repeat(32)]]),random:n=>new Uint8Array(randomBytes(n)),guards:0};
 const bundle=await build({entryPoints:[new URL('../lib/panic-pin.ts',import.meta.url).pathname],bundle:true,
   write:false,format:'cjs',platform:'node',plugins:[{name:'boundary',setup(b){
-    b.onResolve({filter:/^(react-native|expo|expo-crypto|\.\/key-storage|\.\/transport\/service|\.\/transport\/background|\.\/ratchet-lab)$/},a=>({path:a.path,namespace:'mock'}));
+    b.onResolve({filter:/^(react-native|expo|expo-crypto|\.\/key-storage|\.\/contact-avatars|\.\/transport\/service|\.\/transport\/background|\.\/ratchet-lab)$/},a=>({path:a.path,namespace:'mock'}));
     b.onLoad({filter:/.*/,namespace:'mock'},a=>({contents:{
       'react-native':`export const Platform={OS:'web'};`,
       'expo':`export const requireOptionalNativeModule=()=>null;`,
@@ -14,6 +14,7 @@ const bundle=await build({entryPoints:[new URL('../lib/panic-pin.ts',import.meta
       './key-storage':`export const getItemAsync=async k=>H.data.get(k)??null,setItemAsync=async(k,v)=>H.data.set(k,v),deleteItemAsync=async k=>H.data.delete(k);`,
       './transport/service':`export const pauseTransportForPanic=async()=>{H.paused=true;};`,
       './transport/background':`export const setBackgroundEnabled=async()=>{};`,
+      './contact-avatars':`export const clearContactAvatars=async()=>{H.avatarsCleared=true;};`,
       './ratchet-lab':`export const labRequest=async request=>{if(H.fail)throw Error('storage failed');H.request=request;};`,
     }[a.path]}));
   }}]});
@@ -50,4 +51,10 @@ assert.ok(lab.indexOf('operation\\":\\"PanicClear')<lab.indexOf('self.owner = ca
 assert.match(lab,/PanicPIN\.rejectCollision\(next\)/);
 assert.match(config,/kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly/);
 assert.match(config,/PinMessageStore\.open\(normalRecord, pin: normal\)/);
+const settings=await readFile(new URL('../components/PanicPinSettings.tsx',import.meta.url),'utf8');
+assert.ok(settings.includes('Wenn du gezwungen wirst, Qyveil zu entsperren'));
+assert.ok(settings.includes('If you are forced to unlock Qyveil'));
+assert.ok(settings.includes('instead of your normal PIN'));
+assert.ok(settings.includes('permanently delete all local messages'));
+assert.ok(settings.includes('Copies on other devices are not deleted.'));
 console.log('PASS: real browser PIN KDF, configuration/disable/collision, pending marker and retry ordering; native source guards. Native Apple runtime not exercised.');

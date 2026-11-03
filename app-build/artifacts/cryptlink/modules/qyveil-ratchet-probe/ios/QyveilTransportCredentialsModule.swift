@@ -60,13 +60,16 @@ final class TransportCredentialOwner {
         }
     }
     private func validTarget(_ method: String, _ path: String) -> Bool {
-        guard path.hasPrefix(prefix) else { return false }
+        guard path.hasPrefix(prefix),
+              path.range(of: #"[\x00-\x20\x7f]"#, options: .regularExpression) == nil else { return false }
         let relative = String(path.dropFirst(prefix.count))
         if method == "WSS" { return relative == "/signaling" }
         if method == "PUT" { return ["/devices/push-subscription", "/contacts/permission"].contains(relative) }
         if method != "POST" { return false }
-        if ["/devices/register", "/devices/revoke", "/devices/push-test", "/contacts/rendezvous", "/transfers", "/transfers/pending"].contains(relative) { return true }
+        if ["/devices/register", "/devices/revoke", "/devices/push-test", "/contacts/rendezvous", "/transfers", "/transfers/pending", "/calls"].contains(relative) { return true }
         return relative.range(of: #"^/transfers/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}/(?:ready|complete|cancel)$"#,
+                              options: .regularExpression) != nil
+            || relative.range(of: #"^/calls/[a-f0-9]{32}/(?:status|end)$"#,
                               options: .regularExpression) != nil
     }
     func proof(publicKey: String, method: String, path: String, body: String) throws -> [String: String] {

@@ -1,7 +1,7 @@
 import React from 'react';
 import { useLanguage } from '@/providers/LanguageProvider';
-import { Platform, StyleSheet, useColorScheme, View } from 'react-native';
-import { useColors } from '@/hooks/useColors';
+import { Platform, StyleSheet, View } from 'react-native';
+import { useColors, useThemeName } from '@/hooks/useColors';
 import { Feather } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { isLiquidGlassAvailable } from 'expo-glass-effect';
@@ -9,21 +9,28 @@ import { Tabs } from 'expo-router';
 import { NativeTabs } from 'expo-router/unstable-native-tabs';
 import { SymbolView } from 'expo-symbols';
 import { ConversationTabsProvider, useConversationTabs } from '@/providers/ConversationTabsProvider';
+import { useWalletAvailability } from '@/hooks/useWalletAvailability';
 
 // IMPORTANT: iOS 26 uses NativeTabs for native tabs with liquid glass support.
 // NativeTabs intentionally does NOT use custom design tokens — liquid glass
 // is a system-level appearance provided by iOS and cannot be overridden.
 // Custom brand colors are applied only on the ClassicTabLayout path (older iOS / Android / web).
 function NativeTabLayout() {
+  const wallet = useWalletAvailability();
   const { t } = useLanguage();
   const { hidden } = useConversationTabs();
+  const colors = useColors();
   return (
-    <NativeTabs hidden={hidden}>
+    <NativeTabs hidden={hidden} tintColor={colors.icon}>
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Icon
           sf={{ default: 'bubble.left.and.bubble.right', selected: 'bubble.left.and.bubble.right.fill' }}
         />
         <NativeTabs.Trigger.Label>{t('Verbindungen')}</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="wallet" hidden={!wallet}>
+        <NativeTabs.Trigger.Icon sf={{ default: 'wallet.bifold', selected: 'wallet.bifold.fill' }} />
+        <NativeTabs.Trigger.Label>Wallet</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="settings">
         <NativeTabs.Trigger.Icon sf={{ default: 'gearshape', selected: 'gearshape.fill' }} />
@@ -34,18 +41,18 @@ function NativeTabLayout() {
 }
 
 function ClassicTabLayout() {
+  const wallet = useWalletAvailability();
   const { t } = useLanguage();
   const { hidden } = useConversationTabs();
   const colors = useColors();
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
+  const isDark = useThemeName() === 'navy';
   const isIOS = Platform.OS === 'ios';
   const isWeb = Platform.OS === 'web';
 
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: colors.primary,
+        tabBarActiveTintColor: colors.icon,
         tabBarInactiveTintColor: colors.mutedForeground,
         headerShown: false,
         tabBarStyle: {
@@ -86,6 +93,11 @@ function ClassicTabLayout() {
             ),
         }}
       />
+      <Tabs.Screen name="wallet" options={{
+        title: 'Wallet',
+        href: wallet ? '/(tabs)/wallet' : null,
+        tabBarIcon: ({ color }) => isIOS ? <SymbolView name="wallet.bifold" tintColor={color} size={24} /> : <Feather name="credit-card" size={22} color={color} />,
+      }} />
       <Tabs.Screen name="settings" options={{
         title: t('Einstellungen'),
         tabBarIcon: ({ color }) => isIOS ? <SymbolView name="gearshape" tintColor={color} size={24} /> : <Feather name="settings" size={22} color={color} />,

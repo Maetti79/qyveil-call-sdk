@@ -14,6 +14,7 @@ const fs = require('fs');
 const path = require('path');
 const { renderWebsite, websiteRoute } = require('./website');
 const { websiteHeaders, productionHeaders } = require('./website-security');
+const { serveWebsiteImage } = require('./website-images');
 
 const STATIC_ROOT = path.resolve(__dirname, '..', 'static-build');
 const TEMPLATE_PATH = path.resolve(__dirname, 'templates', 'landing-page.html');
@@ -169,6 +170,7 @@ const server = http.createServer((req, res) => {
     pathname = pathname.slice(basePath.length) || '/';
   }
 
+  if (serveWebsiteImage(pathname, req, res)) return;
   const website = websiteRoute(pathname);
   if (pathname === '/' || website || pathname === '/manifest') {
     const platform = req.headers['expo-platform'];

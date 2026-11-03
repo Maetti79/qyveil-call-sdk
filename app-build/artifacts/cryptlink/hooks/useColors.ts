@@ -1,23 +1,18 @@
-import { useColorScheme } from 'react-native';
+import { useSyncExternalStore } from 'react';
 import colors from '@/constants/colors';
+import { getTheme, getThemeIconError, setTheme, subscribeTheme } from '@/lib/theme-store';
 
-/**
- * Returns the design tokens for the current color scheme.
- *
- * The returned object contains all color tokens for the active palette
- * plus scheme-independent values like `radius`.
- *
- * Falls back to the light palette when no dark key is defined in
- * constants/colors.ts (the scaffold ships light-only by default).
- * When a sibling web artifact's dark tokens are synced into a `dark`
- * key, this hook will automatically switch palettes based on the
- * device's appearance setting.
- */
+/** Active theme name (Navy default, independent of OS appearance). */
+export function useThemeName() {
+  return useSyncExternalStore(subscribeTheme, getTheme, getTheme);
+}
+export function useTheme() { return { theme: useThemeName(), setTheme }; }
+export function useThemeIconError() {
+  return useSyncExternalStore(subscribeTheme, getThemeIconError, getThemeIconError);
+}
+
+/** Color tokens of the active theme plus `radius`. Re-renders on switch, no remounts. */
 export function useColors() {
-  const scheme = useColorScheme();
-  const palette =
-    scheme === 'dark' && 'dark' in colors
-      ? (colors as Record<string, typeof colors.light>).dark
-      : colors.light;
-  return { ...palette, radius: colors.radius };
+  const theme = useThemeName();
+  return { ...colors.themes[theme], radius: colors.radius };
 }

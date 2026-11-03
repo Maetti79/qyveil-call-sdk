@@ -7,6 +7,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from '@/lib/key-storage';
 import * as Crypto from 'expo-crypto';
 import Constants from 'expo-constants';
+import { useSecurityProfile } from '@/lib/security-profile';
+import { walletAvailable } from '@/lib/wallet-policy';
+import { setBrowserWalletPolicy } from '@/lib/wallet/browser-session';
 import {
   type Connection, type LinkMode, decode, encode, publicKeyFor,
   parseQR, sealMessage, messageLink, parseMessageLink, openMessage, sealVault, openVault, fingerprint, normalizeDomain,
@@ -15,9 +18,10 @@ import { lockMessages, requirePrivacy } from '@/lib/guard';
 import { useAppLock } from './AppLockProvider';
 import { STORE, KEY, legacyStores, secureOptions } from '@/lib/device-storage';
 import { type LocalMessage, validateHistory, validateProtectedRecord } from '@/lib/history';
+import { pairingPreferences, type PairingPreferences } from '@/lib/pairing-preferences';
 export type { LocalMessage } from '@/lib/history';
 
-interface Settings { linkMode: LinkMode; domain: string; readSeconds?: number; transfers?: import('@/lib/transfer-preferences').TransferPreferences }
+interface Settings { linkMode: LinkMode; domain: string; readSeconds?: number; transfers?: import('@/lib/transfer-preferences').TransferPreferences; pairing?: PairingPreferences; remotePairingPrototype?: boolean; stellarWallet?: boolean; walletNetwork?: 'testnet' | 'mainnet' }
 interface Vault {
   connectionPins?: Record<string, LockConfig>;
   v: 3; contacts: Connection[]; messages: LocalMessage[];
@@ -25,7 +29,7 @@ interface Vault {
 }
 const emptyVault = (): Vault => ({
   v: 3, contacts: [], messages: [], privateKeys: {}, seenIncoming: [], seenPackets: [], usedOutgoingNonces: [],
-  settings: { linkMode: 'custom', domain: Constants.expoConfig?.extra?.httpsDomain ?? '' },
+  settings: { linkMode: 'custom', domain: Constants.expoConfig?.extra?.httpsDomain ?? '', pairing: pairingPreferences() },
 });
 type QRResult = { type: 'paired'; id: string } | { type: 'keyChange'; id: string; oldFingerprint: string; newFingerprint: string };
 interface VaultAPI {
@@ -69,7 +73,8 @@ function validateVault(value: unknown): Vault {
     if (typeof contact.name !== 'string' || contact.name.length > 60) throw new Error('Ungültiger lokaler Kontakt.');
   }
   v.messages.forEach(validateHistory);
-  if (v.settings.readSeconds !== undefined && !validReadSeconds(v.settings.readSeconds)) throw new Error('Bitte 0 bis 30 ganze Sekunden eingeben.');
+  v.settings = { ...v.settings, pairing: pairingPreferences(v.settings.pairing, v.settings.transfers) };
+  if (v.settings.readSeconds !== undefined && !validReadSeconds(v.settings.readSeconds)) throw new Error('Bitte 0 bis 300 ganze Sekunden eingeben.');
   if (v.connectionPins !== undefined) {
     if (!v.connectionPins || typeof v.connectionPins !== 'object' || Array.isArray(v.connectionPins)) throw new Error('Ungültige PIN-Daten.');
     for (const [id, config] of Object.entries(v.connectionPins)) {
@@ -81,6 +86,7 @@ function validateVault(value: unknown): Vault {
 }
 export function VaultProvider({ children }: { children: ReactNode }) {
   const appLock = useAppLock();
+  const walletProfile = useSecurityProfile();
   const [vault, setVault] = useState<Vault>(emptyVault);
   const state = useRef<Vault>(vault);
   const key = useRef<Uint8Array | null>(null);
@@ -114,6 +120,13 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const [protectionReason, setProtectionReason] = useState<string | null>(null);
   const native = Platform.OS !== 'web' && appLock.unlocked;
   const available = appLock.unlocked;
+  useEffect(() => {
+    setBrowserWalletPolicy(Platform.OS === 'web' && walletAvailable({
+      ready, available, enabled: vault.settings.stellarWallet,
+      profileReady: walletProfile.ready, profileBusy: walletProfile.busy, profile: walletProfile.profile,
+    }));
+    return () => setBrowserWalletPolicy(false);
+  }, [ready, available, vault.settings.stellarWallet, vault.settings.walletNetwork, walletProfile.ready, walletProfile.busy, walletProfile.profile]);
   const publish = (next: Vault) => { state.current = next; setVault(next); };
   const initialize = async (allowNewStrictVault = false) => {
     setReady(false); setError(null);
@@ -375,9 +388,19 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     }
   });
   const saveSettings = (patch: Partial<Settings>) => serialized(async () => {
+    const { securityProfiles } = await import('@/lib/security-profile');
+    await securityProfiles.load();
+    if (patch.stellarWallet !== undefined && typeof patch.stellarWallet !== 'boolean') throw Error('Invalid wallet preference');
+    if (patch.walletNetwork !== undefined && patch.walletNetwork !== 'testnet' && patch.walletNetwork !== 'mainnet') throw Error('Invalid wallet network');
+    if (patch.walletNetwork !== undefined && (securityProfiles.snapshot().profile !== 'experimental' || securityProfiles.snapshot().busy)) throw Error('Profile disallows wallet');
+    if (patch.stellarWallet === true && (securityProfiles.snapshot().profile !== 'experimental' || securityProfiles.snapshot().busy)) throw Error('Profile disallows wallet');
+    if (patch.remotePairingPrototype === true && !securityProfiles.rules().remote) throw Error('Profile disallows remote pairing');
+    if (patch.transfers?.audio === true && !securityProfiles.rules().audioEncoding) throw Error('Profile disallows audio encoding');
+    if (patch.pairing?.qr === false && securityProfiles.snapshot().profile === 'paranoid') throw Error('Profile requires QR pairing');
     const settings = { ...state.current.settings, ...patch };
+    settings.pairing = pairingPreferences(settings.pairing, state.current.settings.transfers);
     const readSeconds = settings.readSeconds ?? state.current.settings.readSeconds ?? 15;
-    if (!validReadSeconds(readSeconds)) throw new Error('Bitte 0 bis 30 ganze Sekunden eingeben.');
+    if (!validReadSeconds(readSeconds)) throw new Error('Bitte 0 bis 300 ganze Sekunden eingeben.');
     const domain = settings.domain.trim() ? normalizeDomain(settings.domain) : '';
     if (settings.linkMode === 'https' && !domain) throw new Error('Für HTTPS-Links muss eine zugeordnete Domain konfiguriert sein.');
     await lockMessages();

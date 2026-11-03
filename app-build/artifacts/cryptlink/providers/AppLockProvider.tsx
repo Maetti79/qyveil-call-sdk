@@ -1,14 +1,19 @@
 import React, { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
+import { renewalActivity } from '@/lib/renewal-activity';
 import * as SecureStore from '@/lib/key-storage';
 import * as Crypto from 'expo-crypto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { bytesToHex } from '@noble/hashes/utils.js';
+import { sha256 } from '@noble/hashes/sha2.js';
+import { startBrowserWalletSession, stopBrowserWalletSession, browserWalletCredentialStamp, browserNormalSession, assertBrowserNormalSession } from '@/lib/wallet/browser-session';
+import { changeBrowserWalletPIN } from '@/lib/wallet/browser-wallet';
 import { equalVerifier, nextFailure, parseLockConfig, pinVerifier, validAppPin, validUnlockPin, type LockConfig } from '@/lib/app-lock';
 import { KEY, STORE, LOCK, PEPPER, eraseDeviceData, secureOptions } from '@/lib/device-storage';
 import { hideRead } from '@/lib/reading';
 import { LockScreen } from '@/components/LockScreen';
 import { pinStorageProtected, unlockPinStorage, unlockExistingPinStorage, changePinStorage, lockPinStorage } from '@/lib/pin-storage';
+import { BackgroundAccessLifecycle } from '@/components/BackgroundAccessLifecycle';
 import { appPrivacy } from '@/lib/app-privacy';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { panicSupported, panicEnabled, configurePanicPin, nativePanicLogin, webPanicLogin, webPanicPending, finishPanicCleanup, assertDifferentPanicPin } from '@/lib/panic-pin';
@@ -25,6 +30,17 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
   const { language } = useLanguage();
   const native = Platform.OS !== 'web';
   const [unlocked, setUnlocked] = useState(false);
+  useEffect(() => {
+    renewalActivity.setUnlocked(unlocked);
+    return () => renewalActivity.setUnlocked(false);
+  }, [unlocked]);
+  useEffect(() => {
+    renewalActivity.setForeground(AppState.currentState === 'active');
+    const subscription = AppState.addEventListener('change', state => {
+      renewalActivity.setForeground(state === 'active');
+    });
+    return () => { subscription.remove(); renewalActivity.setForeground(false); };
+  }, []);
   const [loaded, setLoaded] = useState(false);
   const [config, setConfig] = useState<LockConfig | null>(null);
   const current = useRef<LockConfig | null>(null);
@@ -32,6 +48,7 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const working = useRef(false);
   const epoch = useRef(0);
+  const walletNormal = useRef(false);
   const existingNative = useRef(false);
   const [nativeConfigured, setNativeConfigured] = useState(false);
   const [panicOn,setPanicOn]=useState(false);
@@ -44,10 +61,29 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
   const biometricAvailable = false;
   const biometricReason = 'Entsperren nur mit PIN.';
   const lock = () => {
+    walletNormal.current = false; stopBrowserWalletSession();
+    renewalActivity.setUnlocked(false);
     epoch.current++; hideRead(); setUnlocked(false);
     void lockPinStorage().catch(() => setError('Geschützter Speicher konnte nicht gesperrt werden. App schließen.'));
   };
   useEffect(() => {
+    if (native || typeof window === 'undefined') return;
+    const storageChanged = (event: StorageEvent) => {
+      if (event.key === `cryptlink.web-test.keys.${PEPPER}`) { lock(); return; }
+      if (event.key !== `cryptlink.web-test.keys.${LOCK}`) return;
+      try {
+        const old = event.oldValue ? parseLockConfig(event.oldValue) : null;
+        const next = event.newValue ? parseLockConfig(event.newValue) : null;
+        if (!old || !next || old.salt !== next.salt || old.verifier !== next.verifier) lock();
+      } catch { lock(); }
+    };
+    window.addEventListener('storage', storageChanged);
+    return () => window.removeEventListener('storage', storageChanged);
+    // Session revocation uses stable setters/refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    walletNormal.current = false; stopBrowserWalletSession();
     if (!appPrivacy) return;
     let live = true;
     const sub = appPrivacy.addListener('appProtection', () => { if (live) lock(); });
@@ -94,6 +130,7 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
       if (state === 'background') lock();
     });
     return () => {
+      walletNormal.current = false; stopBrowserWalletSession();
       active = false; sub.remove(); epoch.current++; hideRead();
       // The next mount also awaits revocation; never reuse an old native grant.
       void lockPinStorage().catch(() => {});
@@ -140,7 +177,29 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
   const assertActive = (version: number) => {
     if (version !== epoch.current || AppState.currentState !== 'active') throw new Error('Vorgang unterbrochen. Bitte erneut entsperren.');
   };
+  // This performs a real, rate-limited verification of the SAME app PIN.
+  // It does not cache PINs, unlock another session or invoke the Panic login path.
+  const verifyWalletPIN = async (pin: string) => {
+    if (native || !walletNormal.current || working.current) throw Error('WALLET_LOCKED');
+    const version = epoch.current, session = browserNormalSession();
+    working.current = true;
+    try {
+      const [raw, pepper] = await Promise.all([SecureStore.getItemAsync(LOCK), SecureStore.getItemAsync(PEPPER)]);
+      assertActive(version); assertBrowserNormalSession(session);
+      if (!raw || !pepper || bytesToHex(sha256(new TextEncoder().encode(pepper))) !== session.owner) throw Error('WALLET_LOCKED');
+      current.current = parseLockConfig(raw); setConfig(current.current);
+      try { await verify(pin); }
+      catch (e) {
+        if (current.current && current.current.blockedUntil > Date.now()) throw Error('PIN_BLOCKED');
+        if (e instanceof Error && e.message === 'PIN nicht korrekt.') throw Error('WRONG_PIN');
+        throw e;
+      }
+      assertActive(version); assertBrowserNormalSession(session);
+      if (!walletNormal.current) throw Error('WALLET_LOCKED');
+    } finally { working.current = false; }
+  };
   const unlock = (pin: string, confirmation: string) => exclusive(async version => {
+    const walletStamp = native ? '' : browserWalletCredentialStamp();
     if (error) throw new Error(error);
     let storageUnlocked = false;
     let cleaning=false;
@@ -169,9 +228,21 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
       assertActive(version);
       if(cleaning)await finishPanicCleanup(language==='en',()=>assertActive(version));
       assertActive(version);
+      if (!native && !cleaning) {
+        const pepper = await SecureStore.getItemAsync(PEPPER);
+        assertActive(version);
+        if (!pepper) throw Error('WALLET_LOCKED');
+        walletNormal.current = true;
+        await startBrowserWalletSession(bytesToHex(sha256(new TextEncoder().encode(pepper))), verifyWalletPIN, pin, walletStamp);
+        assertActive(version);
+      } else { walletNormal.current = false; stopBrowserWalletSession(); }
       if (native) { existingNative.current = true; setNativeConfigured(true); }
       setUnlocked(true);
-    } catch (e) { await lockPinStorage(); throw e; }
+      renewalActivity.setUnlocked(true);
+    } catch (e) {
+      if (!native) { walletNormal.current = false; stopBrowserWalletSession(); }
+      await lockPinStorage(); throw e;
+    }
   });
   const unlockBio = async () => { throw new Error(biometricReason); };
   const changePin = (oldPin: string, newPin: string) => exclusive(async version => {
@@ -183,10 +254,21 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
     const salt = bytesToHex(await Crypto.getRandomBytesAsync(16));
     const verifier = await pinVerifier(newPin, pepper, salt);
     assertActive(version);
-    await changePinStorage(oldPin, newPin);
-    assertActive(version);
-    try { await save({ ...current.current!, salt, verifier, biometric: false, failures: 0, blockedUntil: 0 }); }
-    catch { throw new Error('Die neue PIN ist aktiv. Einstellungen konnten nicht gespeichert werden. Mit der neuen PIN entsperren.'); }
+    const commitCredential = async () => {
+      await changePinStorage(oldPin, newPin);
+      assertActive(version);
+      try { await save({ ...current.current!, salt, verifier, biometric: false, failures: 0, blockedUntil: 0 }); }
+      catch { throw new Error('Die neue PIN ist aktiv. Einstellungen konnten nicht gespeichert werden. Mit der neuen PIN entsperren.'); }
+    };
+    try {
+      if (native) await commitCredential();
+      else await changeBrowserWalletPIN(oldPin, newPin, commitCredential);
+    } catch (e) {
+      // If the app credential committed but finishing the wallet transition
+      // failed, no old-session material may create a wallet under the old PIN.
+      if (!native) lock();
+      throw e;
+    }
   });
   const setBiometric = async (_pin: string, _enabled: boolean) => { throw new Error(biometricReason); };
   const setPanicPin=(normal:string,next:string|null)=>exclusive(async version=>{
@@ -214,6 +296,7 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
   return <Context.Provider value={{ native, unlocked, lock, changePin, setBiometric, resetEverything,
     panicAvailable:panicSupported,panicEnabled:panicOn,setPanicPin,
     biometric: false, biometricAvailable, biometricReason }}>
+    <BackgroundAccessLifecycle unlocked={unlocked} />
     {unlocked ? children : <LockScreen loading={!loaded} setup={!config && !nativeConfigured} busy={busy} storageError={error}
       blockedUntil={config?.blockedUntil ?? 0} unlock={unlock} reset={resetEverything}
       biometric={!!config?.biometric && biometricAvailable} unlockBio={unlockBio} />}

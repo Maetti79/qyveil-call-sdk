@@ -96,9 +96,6 @@ export function LocationAttachment({ disabled, text, onChange, english, onImage,
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, backgroundColor: c.background + 'DD' }}>
         <View accessibilityViewIsModal style={{ width: '100%', maxWidth: 380, backgroundColor: c.card, borderColor: c.border, borderWidth: 1, borderRadius: 20, padding: 20, gap: 16 }}>
           <AppText literal variant="label">{t('Anhang', 'Attachment')}</AppText>
-          <AppText literal variant="small">{t(
-            'Wähle ein Foto, nimm ein Foto auf oder füge deinen Standort als Kartenlink ein. Erst „Verschlüsseln“ sendet den Entwurf weiter. Kein Live-Tracking.',
-            'Choose or take a photo, or insert your location as a map link. Tap Encrypt to process the draft. No live tracking.')}</AppText>
           <Action testID="message-attach-location" label={t('Standort senden', 'Send location')} icon="map-pin"
             busy={busy} disabled={busy || disabled} onPress={() => void insertLocation()} />
           {onVoice && <Action testID="message-attach-voice" label={t('Sprachnachricht aufnehmen', 'Record voice message')} icon="mic"

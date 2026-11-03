@@ -27,6 +27,9 @@ final class NativeTransportPeer: NSObject {
     private var packets = 0
     private var imageTransfer: (blocks: QyveilImageBlocks, packet: String, digest: String, id: String)?
     var didCommit: (() -> Void)?
+    var outgoingPacket: String?
+    var didStoreOutgoing: (() -> Void)?
+    private var outgoingID: String?
     private let live: () -> Bool
 
     init(contact: NativeTransportContact, transfer: NativeTransportSession,
@@ -221,7 +224,13 @@ final class NativeTransportPeer: NSObject {
         guard !remoteChallenge.isEmpty, frame["session"] as? String == transfer.id,
               frame["from"] as? String == remoteChallenge, frame["to"] as? String == challenge else { throw TransportFailure.invalid }
         // Receive-only native window: no vault/outbox access is authorized.
-        if frame["kind"] as? String == "stored" { return }
+        if frame["kind"] as? String == "stored" {
+            if let outgoingID, frame["id"] as? String == outgoingID {
+                didStoreOutgoing?()
+                close()
+            }
+            return
+        }
         if frame["kind"] as? String == "image-start" {
             guard imageTransfer == nil, packets < 32, let packet = frame["packet"] as? String,
                   try QyveilImageWire.inner(packet) == contact.connection,
@@ -281,6 +290,19 @@ extension NativeTransportPeer: RTCPeerConnectionDelegate, RTCDataChannelDelegate
         Task { @MainActor in
             if dataChannel.readyState == .closed { self.close() }
             if dataChannel.readyState == .open && self.remoteChallenge.isEmpty { self.close() }
+            if dataChannel.readyState == .open, let packet = self.outgoingPacket, self.outgoingID == nil {
+                do {
+                    try self.active()
+                    guard self.channel === dataChannel, packet.utf8.count <= 24576,
+                          try TransportWire.object(Data(packet.utf8))["connection"] as? String == self.contact.connection
+                    else { throw TransportFailure.invalid }
+                    let id = TransportWire.hash(Data(packet.utf8))
+                    self.outgoingID = id
+                    let frame = try TransportWire.json(["kind": "packet", "id": id, "packet": packet,
+                        "session": self.transfer.id, "from": self.challenge, "to": self.remoteChallenge])
+                    guard dataChannel.sendData(RTCDataBuffer(data: frame, isBinary: false)) else { throw TransportFailure.unavailable }
+                } catch { self.close() }
+            }
         }
     }
     nonisolated func dataChannel(_ dataChannel: RTCDataChannel, didReceiveMessageWith buffer: RTCDataBuffer) {

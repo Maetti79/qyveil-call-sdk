@@ -20,7 +20,7 @@ async function scenario({ enabled, engineError = false, transportError = false }
     t: (_de, en) => en, Hint: Error,
     opts: {}, optionsActive: () => false, messageOptionsAvailable: true,
     sendFields: () => ({}), optionsKey: () => '', NO_OPTIONS: {},
-    draft, text: 'Message body', Crypto: { randomUUID: () => 'stable-message-id' },
+    draft, image: null, setImage: () => {}, text: 'Message body', Crypto: { randomUUID: () => 'stable-message-id' },
     pushOn: enabled, push: { reload: () => events.push('reload') },
     setText: value => events.push(`text:${value}`), setOpts: () => {},
     setOp: (key, op) => events.push(`error:${key}:${op.text}`),

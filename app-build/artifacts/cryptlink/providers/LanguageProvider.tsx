@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useColors } from '@/hooks/useColors';
 import { translate, type Language } from '@/lib/translations';
+import { textStyles } from '@/constants/typography';
 
 export const LANGUAGE_KEY = 'cryptlink.language.v1';
 const Context = createContext({ language: 'de' as Language, t: (text: string) => text,
@@ -29,13 +30,13 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   };
   return <Context.Provider value={{ language: language ?? 'de', setLanguage, t: text => translate(text, language ?? 'de') }}>
     {language && !loading ? children : <View style={{ flex: 1, justifyContent: 'center', padding: 28, gap: 24, backgroundColor: c.background }}>
-      <Text style={{ color: c.primary, fontSize: 18 }}>Qyveil</Text>
-      <Text accessibilityRole="header" style={{ color: c.foreground, fontSize: 28, fontWeight: '600' }}>Sprache wählen{'\n'}Choose your language</Text>
+      <Text style={[textStyles.label, { color: c.primary }]}>Qyveil</Text>
+      <Text accessibilityRole="header" style={[textStyles.title, { color: c.foreground }]}>Sprache wählen{'\n'}Choose your language</Text>
       {loading ? <ActivityIndicator color={c.primary} /> : (['de', 'en'] as const).map(value =>
         <Pressable key={value} testID={`language-${value}`} accessibilityRole="button" disabled={busy}
           onPress={() => void setLanguage(value).catch(() => {})}
           style={{ padding: 20, borderRadius: 14, backgroundColor: c.secondary }}>
-          <Text style={{ color: c.foreground, fontSize: 18 }}>{value === 'de' ? 'Deutsch' : 'English'}</Text>
+          <Text style={[textStyles.body, { color: c.foreground }]}>{value === 'de' ? 'Deutsch' : 'English'}</Text>
         </Pressable>)}
       {error && <Text style={{ color: c.destructive }}>Sprache konnte nicht gespeichert oder geladen werden. Bitte erneut versuchen.{'\n'}Could not save or load language. Please try again.</Text>}
     </View>}

@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
+import { View } from 'react-native';
 import { TextInput } from './LocalizedTextInput';
 import { useAppLock } from '@/providers/AppLockProvider';
 import { useColors } from '@/hooks/useColors';
 import { Action, AppText, Card, Notice, layout } from './ui';
+import { useLanguage } from '@/providers/LanguageProvider';
 import { validAppPin, validUnlockPin } from '@/lib/app-lock';
 import { PanicPinSettings } from './PanicPinSettings';
 
-export function SecuritySettings() {
+export function SecuritySettings({ embedded = false, includePanic = true }: { embedded?: boolean; includePanic?: boolean }) {
+  const { language } = useLanguage();
   const auth = useAppLock(); const c = useColors();
   const [pin, setPin] = useState(''); const [next, setNext] = useState(''); const [repeat, setRepeat] = useState('');
   const [changing, setChanging] = useState(false); const [busy, setBusy] = useState(false);
@@ -21,10 +24,10 @@ export function SecuritySettings() {
     catch (e) { setError(e instanceof Error ? e.message : 'Die Änderung ist fehlgeschlagen.'); }
     finally { setBusy(false); setPin(''); setNext(''); setRepeat(''); }
   };
-  return <><Card>
-    <AppText variant="label">App-Sperre</AppText>
-    <AppText>Deine PIN schützt den Zugang beim Start und nach einem App-Wechsel. Nachrichten öffnest du anschließend per Tippen.</AppText>
-    <AppText variant="small">Entsperren nur mit PIN. Es gibt keine PIN-Wiederherstellung.</AppText>
+  const Container = embedded ? View : Card;
+  return <><Container style={{ gap: 12 }}>
+    {!embedded && <AppText literal variant="label">App-PIN</AppText>}
+    <AppText literal variant="small">{language === 'en' ? '8 digits. Cannot be recovered.' : '8 Ziffern. Keine Wiederherstellung.'}</AppText>
     <>
       {field(pin, setPin, 'Aktuelle PIN')}
       {changing ? <>
@@ -37,5 +40,5 @@ export function SecuritySettings() {
     </>
     {error && <Notice error>{error}</Notice>}
     {notice && <Notice>{notice}</Notice>}
-  </Card><PanicPinSettings/></>;
+  </Container>{includePanic && <PanicPinSettings/>}</>;
 }

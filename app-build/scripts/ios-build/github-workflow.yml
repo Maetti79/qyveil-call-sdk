@@ -54,6 +54,13 @@ jobs:
         run: bash scripts/ios-build/build-rust-macos.sh
       - name: Verify application inputs
         run: |
+          pnpm --filter @workspace/cryptlink test:wallet
+          pnpm --filter @workspace/cryptlink test:wallet-native
+          node artifacts/cryptlink/scripts/test-wallet-store.mjs --require-apple
+          node artifacts/cryptlink/scripts/test-wallet-recovery.mjs --require-apple
+          pnpm --filter @workspace/cryptlink test:wallet-onboarding
+          pnpm --filter @workspace/cryptlink test:wallet-native-transactions
+          pnpm --filter @workspace/cryptlink test:wallet-payments
           node artifacts/cryptlink/scripts/check-live-call-build.mjs
           node artifacts/cryptlink/scripts/test-live-calls.mjs
           node artifacts/cryptlink/scripts/test-native-freshness.mjs

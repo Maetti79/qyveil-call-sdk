@@ -7,6 +7,22 @@ import { pathToFileURL } from 'node:url';
 const root = path.resolve(import.meta.dirname, '..');
 const temp = await mkdtemp(path.join(tmpdir(), 'qyveil-qr-'));
 try {
+  const screen = await readFile(path.join(root, 'components/RatchetScreen.tsx'), 'utf8');
+  const methodMenu = screen.slice(screen.indexOf("{step === 'add' &&"), screen.indexOf("{pairing.qr && step === 'qr' &&"));
+  const directionMenu = screen.slice(screen.indexOf("{pairing.qr && step === 'qr' &&"), screen.indexOf("{!pairing.qr && (step==="));
+  assert.match(methodMenu, /testID="pair-qr"/);
+  assert.match(methodMenu, /setView\('qr'\)/);
+  assert.doesNotMatch(methodMenu, /testID="pair-(start|join)"|startShow\(/,
+    'Selecting the QR method must not create a contact or immediately start scanning');
+  assert.match(directionMenu, /testID="pair-start"[\s\S]*?t\('Senden', 'Send'\)[\s\S]*?startShow\(\)/);
+  assert.match(directionMenu, /testID="pair-join"[\s\S]*?t\('Empfangen', 'Receive'\)[\s\S]*?setView\('join'\)/);
+  assert.match(directionMenu, /setView\('add'\)/);
+  assert.match(screen, /step === 'join' &&[\s\S]*?back\([\s\S]*?setView\('qr'\)/);
+  assert.match(screen, /!pairing\.qr && \(step==='qr'\|\|step==='join'/,
+    'Disabling QR must also close access to the new QR direction menu');
+  assert.match(screen, /const rawPairing = pairingPreferences\(settings\.pairing\)/);
+  assert.match(screen, /const nearbyOk = pairing\.local &&/);
+  assert.doesNotMatch(methodMenu + directionMenu, /methods\.qr/);
   const file = path.join(temp, 'qr.mjs');
   await build({ entryPoints: [path.join(root, 'lib/qr-pairing.ts')], outfile: file, bundle: true, platform: 'node', format: 'esm' });
   const { acceptScannedPairing } = await import(pathToFileURL(file));

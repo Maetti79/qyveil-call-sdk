@@ -9,5 +9,11 @@ export type TransportContact = ExportedContact & {
   local: ContactRoute; remote?: ContactRoute; outbound: string; guard: string;
   automatic?: boolean;
 };
-export type TransportState = { contacts: Record<string, TransportContact> };
+export type ScheduledDelivery = {
+  connection: string; message: string; notBefore: number; guard: string;
+  phase: 'waiting' | 'released' | 'cancelled';
+  reminder?: boolean;
+  backgroundPrepared?: boolean;
+};
+export type TransportState = { contacts: Record<string, TransportContact>; schedules?: Record<string, ScheduledDelivery> };
 export type Delivery = { state: 'queued' | 'sending' | 'retry' | 'stored'; attempts: number };

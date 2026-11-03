@@ -2,14 +2,18 @@
   "expo": {
     "name": "Qyveil",
     "slug": "cryptlink",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/images/app-icon-navy.png",
     "scheme": "cryptlink",
     "userInterfaceStyle": "dark",
+    "locales": {
+      "de": "./locales/de.json",
+      "en": "./locales/en.json"
+    },
     "ios": {
       "buildNumber": "3",
-      "icon": "./assets/images/icon.png",
+      "icon": "./assets/images/app-icon-navy.png",
       "supportsTablet": false,
       "bundleIdentifier": "app.cryptlink.com",
       "associatedDomains": [],
@@ -17,7 +21,9 @@
         "aps-environment": "production"
       },
       "infoPlist": {
-        "UIBackgroundModes": ["remote-notification"],
+        "CFBundleLocalizations": ["de", "en"],
+        "UIBackgroundModes": ["remote-notification", "voip", "fetch"],
+        "BGTaskSchedulerPermittedIdentifiers": ["app.cryptlink.com.scheduled"],
         "QyveilAPNsEnvironment": "production",
         "ITSAppUsesNonExemptEncryption": true,
         "NSLocationWhenInUseUsageDescription": "Qyveil verwendet deinen Standort nur auf deinen Wunsch, um ihn als verschlüsselte Nachricht zu teilen. Kein Live-Tracking.",
@@ -38,7 +44,7 @@
       "intentFilters": []
     },
     "web": {
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./assets/images/logo-navy.png"
     },
     "plugins": [
       "expo-router",
@@ -65,12 +71,13 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/icon.png",
+          "image": "./assets/images/logo-navy.png",
           "imageWidth": 120,
           "resizeMode": "contain",
-          "backgroundColor": "#000000"
+          "backgroundColor": "#0B1F3B"
         }
-      ]
+      ],
+      "./plugins/with-qyveil-icons.cjs"
     ],
     "extra": {
       "transportOrigin": "https://qyveil.com",

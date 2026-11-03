@@ -4,6 +4,10 @@
 
 - Separate experimental audio/video receiver switches (both off by default).
 - Foreground incoming-call accept/reject and a shared bidirectional call screen.
+- Opening the outgoing call screen only selects a contact: the user must
+  explicitly choose audio or video with audio before signaling/media starts.
+- Live local/remote audio-level indicators use the bounded native statistics,
+  never simulated waveforms. Missing measurements are shown as unavailable.
 - Reuse of the verified contact's existing Push → authenticated P2P signaling.
 - Separate native media peer with STUN/TURN, not QR/share/acoustic transport.
 - Microphone, speaker, camera, flip and hangup controls; native video surfaces.
@@ -20,6 +24,29 @@
   confirmation before activation, and no clear-media fallback.
 - Native shutdown on background, device protection, capture and interruption.
 - Native Apple ARM64 device/simulator Rust libraries have been regenerated.
+
+The first two-iPhone trial (iPhone 17 ↔ iPhone 15, both directions) displayed
+video, but delivered no audible call audio; switching cameras and toggling the
+speaker crashed the app. The native bridge now uses WebRTC's locked audio-session
+configuration and explicit audio-unit lifecycle, and sequences camera changes
+after capture-stop completion. The follow-up device report confirms no app
+crash and working camera switching, but still no audible audio. After persistent
+route configuration and remote-track activation were added, the user observed
+microphone and receiving levels, rising sample counters and 100% volume, but
+still silence. These readings are not proof of audible output.
+
+The next correction uses the explicit platform-default ADM factory initializer
+to expose the actual audio device. After protected activation, it checks playout
+initialization/running state, initializes and starts it only if needed, and
+fails the call if output cannot start. ADM operations run outside the session
+configuration lock to avoid worker-thread lock inversion. Diagnostics now expose
+actual ADM playback/recording booleans, not inferred state from RTP activity.
+The SDK binary, frame cryptors and encryption protocol are unchanged.
+On 2026-10-27, the user explicitly confirmed that both audio calls and video
+calls with sound work iPhone to iPhone after the playout correction. This
+supersedes the earlier silent-audio result for the tested setup. Exact build,
+duration, caller directions, individual routes and lifecycle/security cases
+were not specified by this confirmation and remain separate checklist items.
 
 The exporter uses the existing hybrid post-quantum MLS group. This is not a
 new standalone post-quantum KEM exchange or automatic MLS epoch renewal per call.
@@ -68,20 +95,23 @@ inventory were verified during import. A checksum-verified private archive is
 retained separately from the ignored native Vendor cache.
 
 Experimental live calls are enabled in the integration configuration for the
-next combined test build. This is not whole-application Apple linking, actual
-probe execution on a device, RTP-network testing or two-iPhone call evidence.
+combined test build. The owner reported successful complete unsigned iOS
+compilation through GitHub on 27 October 2026. This is separate from signed
+installation, actual RTP-network testing or two-iPhone call evidence.
 
 ## Next sequence
 
 1. SDK qualification, private archival and checked import are complete.
 2. SDK preflight, type checking, controller tests and podspec/integration checks
-   pass. CocoaPods still independently refuses a missing or modified SDK.
-3. Make one combined TestFlight build and test audio/video in both directions,
+   pass. Complete unsigned GitHub compilation has also succeeded. CocoaPods
+   still independently refuses a missing or modified SDK.
+3. Expo Publish remains blocked with an open support ticket. Once a signed
+   build is available, use [the combined device checklist](TESTFLIGHT-CHECKLIST.md).
+   Test audio/video in both directions,
     receiver-disabled rejection, settings changes, deny permissions,
     mute/speaker/headset/camera/flip, hangup,
    background/lock/capture, Wi-Fi/mobile and forced TURN.
 
-Passing controller tests use simulated native media. Host frame tests and
-standalone SDK Apple compile/link probes do not establish that the complete app
-archives successfully, actual RTP delivery, two-iPhone call behavior or independent
-certification of the complete post-quantum call protocol.
+Passing controller tests use simulated native media. Neither those tests nor
+successful unsigned app compilation establish actual RTP delivery, two-iPhone
+call behavior or independent certification of the complete post-quantum call protocol.

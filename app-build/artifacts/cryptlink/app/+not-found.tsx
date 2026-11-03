@@ -12,12 +12,12 @@ export default function NotFoundScreen() {
     <>
       <Stack.Screen options={{ title: t('Oops!') }} />
       <View style={[styles.container, { backgroundColor: colors.background }]}>
-        <Text style={[styles.title, { color: colors.foreground }]}>
+        <Text variant="title" style={{ textAlign: 'center' }}>
           This screen doesn&apos;t exist.
         </Text>
 
         <Link href="/" style={styles.link}>
-          <Text style={[styles.linkText, { color: colors.primary }]}>
+          <Text variant="label" style={{ color: colors.primary }}>
             Go to home screen!
           </Text>
         </Link>
@@ -31,17 +31,11 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 20,
-  },
-  title: {
-    fontSize: 20,
-    fontWeight: 'bold',
+    padding: 22,
   },
   link: {
-    marginTop: 15,
-    paddingVertical: 15,
-  },
-  linkText: {
-    fontSize: 14,
+    marginTop: 16,
+    minHeight: 44,
+    paddingVertical: 12,
   },
 });

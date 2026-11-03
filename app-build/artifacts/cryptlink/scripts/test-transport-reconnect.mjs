@@ -3,10 +3,15 @@ import { build } from 'esbuild';
 import { readFile } from 'node:fs/promises';
 import { indexedDB } from 'fake-indexeddb';
 import { testServerReuseRecovery } from './test-transport-reconnect-service.mjs';
+import { testPullDiscovery } from './test-pull-discovery.mjs';
 
 // Deterministic failures, not a radio/TURN or iOS runtime simulation. Bundle the
 // production peer, web RTC factory, guarded inbox and service, not copies.
 async function compile(file, mocks = {}) {
+  mocks = { './background-scheduled': 'export const backgroundScheduledStatus=async()=>[],stageBackgroundScheduled=async()=>false,cancelBackgroundScheduled=async()=>{},forgetBackgroundScheduled=async()=>{};', ...mocks };
+  if (mocks['../ratchet-lab'] && !mocks['../ratchet-lab'].includes('scheduledTransportPacket')) {
+    mocks['../ratchet-lab'] += ' export const scheduledTransportPacket=async()=>{throw Error("Unexpected scheduled preparation in reconnect fixture")};';
+  }
   const result = await build({
     entryPoints: [new URL(file, import.meta.url).pathname],
     bundle: true, write: false, platform: 'node', format: 'esm', logLevel: 'silent',
@@ -108,7 +113,7 @@ try {
   globalThis.RTCPeerConnection = PC;
   let sequence = 0, randomByte = 0;
   const random = n => new Uint8Array(n).fill(++randomByte);
-  function pair(commit = raw => inbox.enqueueWeb(raw, guard)) {
+  function pair(commit = raw => inbox.enqueueWeb(raw, guard), renewals = []) {
     const iceServers = [{ urls: ['turns:relay.example:5349'], username: 'test', credential: 'test' }];
     const a = createPeer(iceServers), b = createPeer(iceServers);
     assert.deepEqual(a.config, { iceServers, bundlePolicy: 'max-bundle' });
@@ -123,10 +128,35 @@ try {
     }));
     const session = { id: `session-${++sequence}`, expiresAt: now + 120000, iceServers };
     const start = (pc, i, c) => peerSession({ pc, contact: c, session, client: clients[i], random,
-      live: () => true, commit }).then(peer => ({ peer }), error => ({ error }));
+      live: () => true, commit, renewal: renewals[i] }).then(peer => ({ peer }), error => ({ error }));
     return { a, b, left: start(a, 0, contact),
       right: start(b, 1, { ...contact, own: contact.peer, peer: contact.own,
         local: contact.remote, remote: contact.local }) };
+  }
+  // Capability is authenticated inside hello. A one-sided upgrade must never
+  // emit a new data frame. Mutual support uses a separate encrypted purpose.
+  for (const mutual of [false, true]) {
+    const hooks = [], received = [];
+    const factory = i => h => {
+      hooks[i] = h;
+      return { tick() {}, close() {}, receive(value) { received[i] = value; } };
+    };
+    const peers = pair(undefined, [factory(0), ...(mutual ? [factory(1)] : [])]);
+    await advance(1000);
+    const left = (await peers.left).peer, right = (await peers.right).peer;
+    assert(left && right);
+    assert.equal(!!left.renewal, mutual);
+    assert.equal(!!right.renewal, mutual);
+    if (mutual) {
+      const value = { v: 1, kind: 'apply', operation: 'a'.repeat(32), receipt: 'b'.repeat(96) };
+      hooks[0].send(value); await flush();
+      assert.deepEqual(received[1], value);
+      // A bad AEAD frame must retire the session, never reach the coordinator.
+      peers.a.dc.send(JSON.stringify({ kind: 'renewal-control', session: 'wrong', payload: 'invalid' }));
+      await flush();
+      assert.equal(right.isClosed(), true);
+    }
+    left.close(); right.close();
   }
   // Disconnect during ICE setup: both readiness promises settle, not hang.
   for (const state of ['disconnected', 'failed', 'closed']) {
@@ -264,6 +294,7 @@ try {
   };
   const ref = 'globalThis.__transportReconnect';
   const { transportService } = await compile('../lib/transport/service.ts', {
+    './background': 'export const setScheduledReminder=async()=>{},removeScheduledReminder=async()=>{};',
     '../image-attachments/store': 'export const imageTransferPacket = async(c,m,p)=>p;',
     'expo-crypto': 'export const getRandomBytes = n => new Uint8Array(n).fill(1);',
     'expo/fetch': 'export const fetch = globalThis.fetch;',
@@ -271,11 +302,12 @@ try {
       export const transportAvailable = true;
       export const loadTransportState = async () => JSON.stringify(${ref}.state);
       export const saveTransportState = async () => {};`,
-    './client': `export const TransportClient = ${ref}.Client;`,
+    './client': `export const TransportClient = ${ref}.Client; export class TransportClientError extends Error {}`,
     '../ratchet-lab': `export const labRequest = ${ref}.engine;`,
     './inbox': 'export const grantTransportInbox = async()=>{}; export const revokeTransportInbox = async()=>{}; export const clearCiphertext = async()=>{}; export const receiveTransportCiphertext = async()=>{};',
     './rtc': `export const createPeer = ${ref}.createPeer;`,
     './peer-session': `export const peerSession = ${ref}.peerSession;`,
+    './online-renewal': 'export const onlineRenewal=async()=>undefined; export const renewalNeedsConnection=async()=>false;',
     './inbox-events': 'export const notifyCiphertextQueued = ()=>{};',
   });
   const release = transportService.start();
@@ -300,6 +332,7 @@ try {
     assert.equal(peers.length, 3, 'stored delivery is not resent after channel closure');
   } finally { release(); delete globalThis.__transportReconnect; }
   await testServerReuseRecovery({ compile, flush, advance, deferred, packet, contact, getNow: () => now });
+  await testPullDiscovery({ compile, flush, advance, deferred, contact, getNow: () => now });
   assert.equal(timers.size, 0, 'retired sessions and stopped service leave no retry/receipt timers behind');
 
   const swift = await readFile(new URL('../modules/qyveil-ratchet-probe/ios/TransportPeer.swift', import.meta.url), 'utf8');

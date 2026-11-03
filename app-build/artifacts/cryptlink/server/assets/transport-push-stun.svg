@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1350" viewBox="0 0 1920 1350">
+<title>Qyveil — Push / STUN transmission flow</title>
+<desc id="desc">Step 1: iPhone A to Qyveil API to Apple Push to iPhone B. Step 2: iPhone A to Qyveil STUN. Step 3: iPhone B to Qyveil STUN. Step 4: encrypt locally on iPhone A. Step 5: encrypted transfer directly from iPhone A to iPhone B. Step 6: decrypt locally on iPhone B. Schematic direct-path flow.</desc>
+<defs/>
+<rect x="0" y="0" width="1920" height="1350" rx="0" fill="#000000" stroke="none"/>
+<g font-family="DejaVu Sans Mono,monospace">
+<rect x="80" y="52" width="44" height="44" rx="9" fill="#071005" stroke="#1d3218"/>
+<text x="102" y="84" font-size="31" fill="#58ff32" text-anchor="middle" font-weight="700" letter-spacing="0">Q</text>
+<text x="140" y="85" font-size="31" fill="#f0f3ed" text-anchor="start" font-weight="700" letter-spacing="0">Qyveil</text>
+<text x="1840" y="82" font-size="19" fill="#919e8c" text-anchor="end" font-weight="400" letter-spacing="2">TRANSPORT / 01</text>
+<text x="80" y="169" font-size="65" fill="#f0f3ed" text-anchor="start" font-weight="700" letter-spacing="-2">Push / STUN</text>
+<text x="80" y="211" font-size="24" fill="#919e8c" text-anchor="start" font-weight="400" letter-spacing="0">Connection setup. Local encryption. Direct transfer.</text>
+<rect x="72" y="251" width="1776" height="973" rx="22" fill="#040703" stroke="#1c2917"/>
+<rect x="224" y="277" width="252" height="138" rx="14" fill="#0b1408" stroke="#284b1e"/>
+<g transform="translate(337,292)" fill="none" stroke="#58ff32" stroke-width="2.5"><rect width="26" height="40" rx="6"/><path d="M8 5h10M10 34h6"/></g>
+<text x="350" y="363" font-size="25" fill="#f0f3ed" text-anchor="middle" font-weight="700" letter-spacing="0">iPhone A</text>
+<text x="350" y="393" font-size="20" fill="#58ff32" text-anchor="middle" font-weight="400" letter-spacing="0">Qyveil App</text>
+<path d="M350 415V1196" stroke="#23301e" stroke-width="1.4" stroke-dasharray="5 9"/>
+<rect x="564" y="277" width="252" height="138" rx="14" fill="#0a0e08" stroke="#273120"/>
+<g transform="translate(671,294)" fill="none" stroke="#919e8c" stroke-width="2.5"><rect width="38" height="15" rx="4"/><rect y="21" width="38" height="15" rx="4"/><path d="M7 7h2M7 28h2M17 7h13M17 28h13"/></g>
+<text x="690" y="363" font-size="25" fill="#f0f3ed" text-anchor="middle" font-weight="700" letter-spacing="0">Qyveil</text>
+<text x="690" y="393" font-size="20" fill="#919e8c" text-anchor="middle" font-weight="400" letter-spacing="0">API</text>
+<path d="M690 415V1196" stroke="#23301e" stroke-width="1.4" stroke-dasharray="5 9"/>
+<rect x="904" y="277" width="252" height="138" rx="14" fill="#0a0e08" stroke="#273120"/>
+<g transform="translate(1012,292)" fill="none" stroke="#919e8c" stroke-width="2.5"><path d="M5 28h26l-4-7V14a9 9 0 0 0-18 0v7zM14 34c2 4 6 4 8 0M18 1v4"/></g>
+<text x="1030" y="363" font-size="25" fill="#f0f3ed" text-anchor="middle" font-weight="700" letter-spacing="0">Apple</text>
+<text x="1030" y="393" font-size="20" fill="#919e8c" text-anchor="middle" font-weight="400" letter-spacing="0">Push / APNs</text>
+<path d="M1030 415V1196" stroke="#23301e" stroke-width="1.4" stroke-dasharray="5 9"/>
+<rect x="1244" y="277" width="252" height="138" rx="14" fill="#0a0e08" stroke="#273120"/>
+<g transform="translate(1351,294)" fill="none" stroke="#919e8c" stroke-width="2.5"><rect width="38" height="15" rx="4"/><rect y="21" width="38" height="15" rx="4"/><path d="M7 7h2M7 28h2M17 7h13M17 28h13"/></g>
+<text x="1370" y="363" font-size="25" fill="#f0f3ed" text-anchor="middle" font-weight="700" letter-spacing="0">Qyveil</text>
+<text x="1370" y="393" font-size="20" fill="#919e8c" text-anchor="middle" font-weight="400" letter-spacing="0">STUN</text>
+<path d="M1370 415V1196" stroke="#23301e" stroke-width="1.4" stroke-dasharray="5 9"/>
+<rect x="1584" y="277" width="252" height="138" rx="14" fill="#0b1408" stroke="#284b1e"/>
+<g transform="translate(1697,292)" fill="none" stroke="#58ff32" stroke-width="2.5"><rect width="26" height="40" rx="6"/><path d="M8 5h10M10 34h6"/></g>
+<text x="1710" y="363" font-size="25" fill="#f0f3ed" text-anchor="middle" font-weight="700" letter-spacing="0">iPhone B</text>
+<text x="1710" y="393" font-size="20" fill="#58ff32" text-anchor="middle" font-weight="400" letter-spacing="0">Qyveil App</text>
+<path d="M1710 415V1196" stroke="#23301e" stroke-width="1.4" stroke-dasharray="5 9"/>
+<path d="M98 534H1822" stroke="#152010" stroke-width="1"/>
+<path d="M98 654H1822" stroke="#152010" stroke-width="1"/>
+<path d="M98 774H1822" stroke="#152010" stroke-width="1"/>
+<path d="M98 908H1822" stroke="#152010" stroke-width="1"/>
+<path d="M98 1046H1822" stroke="#152010" stroke-width="1"/>
+<text x="102" y="467" font-size="18" fill="#58ff32" text-anchor="start" font-weight="700" letter-spacing="1">STEP #1</text>
+<text x="102" y="497" font-size="18" fill="#919e8c" text-anchor="start" font-weight="400" letter-spacing="0">Wake up</text>
+<text x="102" y="587" font-size="18" fill="#58ff32" text-anchor="start" font-weight="700" letter-spacing="1">STEP #2</text>
+<text x="102" y="617" font-size="18" fill="#919e8c" text-anchor="start" font-weight="400" letter-spacing="0">STUN · A</text>
+<text x="102" y="707" font-size="18" fill="#58ff32" text-anchor="start" font-weight="700" letter-spacing="1">STEP #3</text>
+<text x="102" y="737" font-size="18" fill="#919e8c" text-anchor="start" font-weight="400" letter-spacing="0">STUN · B</text>
+<text x="102" y="827" font-size="18" fill="#58ff32" text-anchor="start" font-weight="700" letter-spacing="1">STEP #4</text>
+<text x="102" y="857" font-size="18" fill="#919e8c" text-anchor="start" font-weight="400" letter-spacing="0">Encrypt</text>
+<text x="102" y="967" font-size="18" fill="#58ff32" text-anchor="start" font-weight="700" letter-spacing="1">STEP #5</text>
+<text x="102" y="997" font-size="18" fill="#919e8c" text-anchor="start" font-weight="400" letter-spacing="0">Transfer</text>
+<text x="102" y="1107" font-size="18" fill="#58ff32" text-anchor="start" font-weight="700" letter-spacing="1">STEP #6</text>
+<text x="102" y="1137" font-size="18" fill="#919e8c" text-anchor="start" font-weight="400" letter-spacing="0">Decrypt</text>
+<path d="M350,488 H690" fill="none" stroke="#75856e" stroke-width="2.5"/>
+<path d="M690,488 H1030" fill="none" stroke="#75856e" stroke-width="2.5"/>
+<path d="M1030,488 H1710" fill="none" stroke="#75856e" stroke-width="2.5"/>
+<text x="520" y="466" font-size="20" fill="#919e8c" text-anchor="middle" font-weight="400" letter-spacing="0">Request</text>
+<text x="860" y="466" font-size="20" fill="#919e8c" text-anchor="middle" font-weight="400" letter-spacing="0">Push request</text>
+<text x="1370" y="466" font-size="20" fill="#919e8c" text-anchor="middle" font-weight="400" letter-spacing="0">Push notification</text>
+<path d="M350,608 H1370" fill="none" stroke="#75856e" stroke-width="2.5"/>
+<text x="860" y="585" font-size="22" fill="#919e8c" text-anchor="middle" font-weight="400" letter-spacing="0">STUN binding request</text>
+<path d="M1710,728 H1370" fill="none" stroke="#75856e" stroke-width="2.5"/>
+<text x="1540" y="704" font-size="20" fill="#919e8c" text-anchor="middle" font-weight="400" letter-spacing="0">STUN request</text>
+<path d="M350,848 H390" fill="none" stroke="#58ff32" stroke-width="3.5"/>
+<rect x="390" y="797" width="310" height="84" rx="14" fill="#0d2107" stroke="#39782a"/>
+<g transform="translate(416,821)" fill="none" stroke="#58ff32" stroke-width="2"><rect y="10" width="18" height="15" rx="3"/><path d="M4 10V6a5 5 0 0 1 10 0v4M9 15v5"/></g>
+<text x="453" y="833" font-size="25" fill="#58ff32" text-anchor="start" font-weight="700" letter-spacing="0">Encrypt</text>
+<text x="453" y="862" font-size="18" fill="#919e8c" text-anchor="start" font-weight="400" letter-spacing="0">Locally on iPhone A</text>
+<rect x="334" y="961" width="32" height="32" rx="9" fill="#113907" stroke="#58ff32"/>
+<g transform="translate(341,965)" fill="none" stroke="#58ff32" stroke-width="2"><rect y="10" width="18" height="15" rx="3"/><path d="M4 10V6a5 5 0 0 1 10 0v4M9 15v5"/></g>
+<path d="M367,987 H1693" fill="none" stroke="#58ff32" stroke-width="3.5"/>
+<rect x="1694" y="971" width="32" height="32" rx="9" fill="#113907" stroke="#58ff32"/>
+<g transform="translate(1701,975)" fill="none" stroke="#58ff32" stroke-width="2"><rect y="10" width="18" height="15" rx="3"/><path d="M4 10V6a5 5 0 0 1 10 0v4M9 15v5"/></g>
+<rect x="740" y="941" width="580" height="34" rx="4" fill="#040703" stroke="none"/>
+<text x="1030" y="966" font-size="24" fill="#58ff32" text-anchor="middle" font-weight="700" letter-spacing="0">Encrypted peer-to-peer transfer</text>
+<text x="1030" y="1021" font-size="19" fill="#919e8c" text-anchor="middle" font-weight="400" letter-spacing="0">iPhone A → iPhone B</text>
+<path d="M1710,1128 H1668" fill="none" stroke="#58ff32" stroke-width="3.5"/>
+<rect x="1347" y="1077" width="320" height="84" rx="14" fill="#0d2107" stroke="#39782a"/>
+<g transform="translate(1373,1101)" fill="none" stroke="#58ff32" stroke-width="2"><rect y="10" width="18" height="15" rx="3"/><path d="M4 10V6a5 5 0 0 1 10 0v4M9 15v5"/></g>
+<text x="1410" y="1113" font-size="25" fill="#58ff32" text-anchor="start" font-weight="700" letter-spacing="0">Decrypt</text>
+<text x="1410" y="1142" font-size="18" fill="#919e8c" text-anchor="start" font-weight="400" letter-spacing="0">Locally on iPhone B</text>
+<path d="M80 1273H122" stroke="#75856e" stroke-width="3"/>
+<text x="139" y="1280" font-size="19" fill="#919e8c" text-anchor="start" font-weight="400" letter-spacing="0">Signaling / connection setup</text>
+<path d="M710 1273H752" stroke="#58ff32" stroke-width="3"/>
+<text x="769" y="1280" font-size="19" fill="#919e8c" text-anchor="start" font-weight="400" letter-spacing="0">End-to-end encrypted payload</text>
+<text x="1840" y="1280" font-size="20" fill="#f0f3ed" text-anchor="end" font-weight="400" letter-spacing="0">qyveil.com</text>
+<text x="80" y="1320" font-size="17" fill="#66755f" text-anchor="start" font-weight="400" letter-spacing="0">Schematic direct-path flow · Direct transfer requires successful NAT traversal.</text>
+</g></svg>

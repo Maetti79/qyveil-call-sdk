@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
+import { ThemedLogo } from '@/components/ThemedLogo';
 import { useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
-import { AppText, Action, type Tone } from '@/components/ui';
+import { AppText, Action, Card, type Tone } from '@/components/ui';
 import { useColors } from '@/hooks/useColors';
 import { nearby, nearbyPairingAvailable, type NearbyEvent } from '@/lib/nearby';
 import { usePairingAwake } from '@/hooks/usePairingAwake';
@@ -76,16 +77,19 @@ export function NearbyTransfer({ link, buttonLabel, onReceive, onSent, disabled,
       accessibilityLabel={link ? t('iPhone zu iPhone', 'iPhone to iPhone') : t('Vom iPhone empfangen', 'Receive from iPhone')}
       onPress={() => { setPeers([]); setName(''); setSent(false); setError(false); setSending(false); setOpen(true); }}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: tone === 'receive' ? c.receiveBorder : c.border,
-        backgroundColor: tone === 'receive' ? c.receiveSecondary : c.secondary, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 9, opacity: disabled ? .4 : 1 }}>
+        backgroundColor: tone === 'receive' ? c.receiveSecondary : c.secondary, borderRadius: 999, paddingHorizontal: 12, minHeight: 44, opacity: disabled ? .4 : 1 }}>
       <Feather name="radio" size={15} color={tone === 'receive' ? c.receive : c.foreground} />
       <AppText literal variant="small">{buttonLabel ?? (link ? t('iPhone zu iPhone', 'iPhone to iPhone') : t('Vom iPhone empfangen', 'Receive from iPhone'))}</AppText>
     </Pressable>
     <Modal visible={open} animationType="slide" onRequestClose={close} presentationStyle="pageSheet">
       <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 42, gap: 18, flexGrow: 1, backgroundColor: c.background }}>
-        <AppText literal variant="label">{t('iPhone zu iPhone', 'iPhone to iPhone')}</AppText>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 }}>
+          <ThemedLogo size={32} />
+          <AppText literal variant="label" accessibilityRole="header" style={{ flex: 1, color: c.primary }}>{t('Qyveil · iPhone zu iPhone', 'Qyveil · iPhone to iPhone')}</AppText>
+        </View>
         {!nearby ? <AppText literal>{t('Ein neuer iOS-Build ist für Direktübertragung erforderlich. Bis dahin Teilen oder QR verwenden.',
           'A new iOS build is required for nearby transfer. Use Share or QR until then.')}</AppText> : <>
-          {!!name && <AppText literal variant="small">{t('Dieses iPhone: ', 'This iPhone: ') + name}</AppText>}
+          {!!name && <AppText literal variant="small" style={{ color: c.mutedForeground }}>{t('Dieses iPhone: ', 'This iPhone: ') + name}</AppText>}
           <AppText literal>{link
             ? t('Auf dem anderen iPhone „Vom iPhone empfangen“ öffnen. Dann das Gerät unten auswählen.',
               'Open “Receive from iPhone” on the other iPhone, then select it below.')
@@ -95,10 +99,13 @@ export function NearbyTransfer({ link, buttonLabel, onReceive, onSent, disabled,
               'Message packet received. Close to return to messages; tap “Read” there to decrypt.')
             : t('Bereit zum Empfangen. Auf dem anderen iPhone „iPhone zu iPhone“ öffnen. Beide Apps geöffnet lassen.',
               'Ready to receive. Open “iPhone to iPhone” on the other iPhone. Keep both apps open.')}</AppText>
-          <AppText literal variant="small">{pairing ? t('Gerätenamen bestätigen keine Identität. Der direkte Prüf-QR-Abgleich ist erforderlich.',
+          <Card tone={tone} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+          <Feather name="shield" size={18} color={tone === 'receive' ? c.receive : c.primary} accessible={false} />
+          <AppText literal variant="small" style={{ flex: 1 }}>{pairing ? t('Gerätenamen bestätigen keine Identität. Der direkte Prüf-QR-Abgleich ist erforderlich.',
             'Device names do not verify identity. Direct verification-QR scanning is required.')
             : t('Gerätenamen sind keine Identitätsprüfung. Nur verschlüsselte Qyveil-Pakete werden übertragen.',
             'Device names do not verify identity. Only encrypted Qyveil packets are transferred.')}</AppText>
+          </Card>
           {error && <AppText literal style={{ color: c.destructive }}>{t('Übertragung nicht abgeschlossen. Lokales Netzwerk und WLAN erlauben, beide Apps geöffnet lassen. Schließen und erneut öffnen.',
             'Transfer did not complete. Allow Local Network access and Wi-Fi and keep both apps open. Close and reopen to retry.')}</AppText>}
           {link && !sent && !sending && peers.map(peer => <Action key={peer.id} testID={`${testID}-peer-${peer.id}`}

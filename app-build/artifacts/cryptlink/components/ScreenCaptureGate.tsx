@@ -1,5 +1,6 @@
 import React, { type ReactNode } from 'react';
-import { ActivityIndicator, Image, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
+import { ThemedLogo } from '@/components/ThemedLogo';
 import { AppText, Notice } from '@/components/ui';
 import { useColors } from '@/hooks/useColors';
 import { useLanguage } from '@/providers/LanguageProvider';
@@ -11,7 +12,7 @@ export function ScreenCaptureGate({ state, children }: { state: CaptureProtectio
   const { language } = useLanguage();
   if (state === 'ready') return <>{children}</>;
   return <View testID="capture-protection-gate" style={{ flex: 1, backgroundColor: c.background, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 20 }}>
-    <Image source={require('../assets/images/icon.png')} accessibilityLabel="Qyveil" style={{ width: 96, height: 96, borderRadius: 20 }} />
+    <ThemedLogo size={96} radius={20} />
     <AppText literal variant="title">Qyveil</AppText>
     {state === 'pending' ? <ActivityIndicator color={c.primary} /> : <Notice error>
       {language === 'en'

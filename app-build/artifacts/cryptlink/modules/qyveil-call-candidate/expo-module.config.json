@@ -1,4 +1,4 @@
 {
   "platforms": ["apple"],
-  "apple": { "modules": ["QyveilCallCandidateModule"] }
+  "apple": { "modules": ["QyveilCallCandidateModule"], "appDelegateSubscribers": ["QyveilCallAppDelegate"] }
 }
